@@ -40,7 +40,7 @@ jobs:
         shell: powershell
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $content = Get-Content -LiteralPath .\CHANGELOG.md -Raw
+          $content = [System.IO.File]::ReadAllText((Join-Path $PWD 'CHANGELOG.md'), [System.Text.Encoding]::UTF8)
           $pattern = "(?ms)^##\s+v$([regex]::Escape($version))(?:\s|$).*?(?=^##\s+v|\z)"
           $match = [regex]::Match($content, $pattern)
           if (-not $match.Success) { throw "CHANGELOG.md içinde v$version notları bulunamadı." }
