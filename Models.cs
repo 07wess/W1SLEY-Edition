@@ -32,7 +32,9 @@ public sealed class ProcessItem : INotifyPropertyChanged
     public string Name { get; init; } = "";
     public string DisplayName { get; init; } = "";
     public long MemoryMb { get; init; }
+    public double MemoryBarWidth { get; set; } = 16;
     public bool IsProtected { get; init; }
+    public bool CanSelect => !IsProtected;
     public string ProtectionReason { get; init; } = "";
     public bool IsRecommended { get; init; }
     public string RecommendationReason { get; init; } = "";
@@ -184,6 +186,7 @@ public sealed class AppxItem : INotifyPropertyChanged
     public string PackageFullName { get; init; } = "";
     public string InstallLocation { get; init; } = "";
     public bool IsProtected { get; init; }
+    public bool CanSelect => !IsProtected;
     public bool IsRecommended { get; init; }
     public string ProtectionReason { get; init; } = "";
     public string StatusLabel => IsProtected ? "Korumalı" : IsRecommended ? "Önerilen" : "Kaldırılabilir";

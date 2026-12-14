@@ -64,7 +64,14 @@ public sealed class ProcessOptimizationService(ActionLogger logger)
             catch { }
             finally { process.Dispose(); }
         }
-        return list.OrderByDescending(item => item.MemoryMb).ToList();
+        var ordered = list.OrderByDescending(item => item.MemoryMb).ToList();
+        var maxMb = Math.Max(1L, ordered.FirstOrDefault()?.MemoryMb ?? 1L);
+        foreach (var item in ordered)
+        {
+            var ratio = Math.Clamp(item.MemoryMb / (double)maxMb, 0.06, 1.0);
+            item.MemoryBarWidth = Math.Round(ratio * 72d, 1);
+        }
+        return ordered;
     }
 
     public async Task<(long FreedMb, int Closed, int Trimmed, List<(string Name, string Path)> ClosedApps)> OptimizeAsync(IEnumerable<ProcessItem> selected)

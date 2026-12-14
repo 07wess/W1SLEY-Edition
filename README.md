@@ -16,8 +16,10 @@ W1SLEY Edition, Windows 11 için açık kaynaklı bir performans ve oyun merkezi
 
 ## Başlıca özellikler
 
-- Canlı CPU, RAM, GPU, frekans ve desteklenen sıcaklık/sensör değerleri
+- Canlı CPU, RAM, GPU, frekans, sparkline grafikleri ve desteklenen sıcaklık/sensör değerleri
 - Üç doğrulanan işlemci boost modu
+- Windows Optimize modülü ve Akıllı Otomatik RAM Bekçisi
+- Uygulama içi otomatik güncelleme bildirimi, sürüm notları ve SHA-256 doğrulamalı tek tıkla güncelleme (Setup & Portable)
 - Oyun keşfi, oyun profilleri ve oyun başlatıcı
 - Oyun kapanınca güç modu, DNS ve kapatılan uygulamaları geri yükleme
 - Güvenli veya açık uyarılı zorla RAM bakımı
@@ -51,13 +53,13 @@ dotnet build .\W1sleyEdition.csproj -c Release
 Self-contained yayın ve ZIP üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.1.2
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.3.0
 ```
 
 Inno Setup kurucusunu da üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.1.2 -BuildInstaller
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.3.0 -BuildInstaller
 ```
 
 ## Güvenlik ve gizlilik

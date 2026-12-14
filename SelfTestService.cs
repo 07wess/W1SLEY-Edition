@@ -17,6 +17,7 @@ public static class SelfTestService
         var crashDetector = new CrashDetectorService(logger);
         var compatibility = new SystemCompatibilityService();
         var winOpt = new WindowsOptimizationService(logger);
+        var updater = new AppUpdateService(logger);
 
         var mode = await power.GetCurrentModeAsync();
         _ = await monitor.CaptureAsync();
@@ -54,6 +55,8 @@ public static class SelfTestService
             setupWarningCount = setupChecks.Count(item => item.State is "Uyarı" or "İncele"),
             windowsOptimizeTweakCount = tweaks.Count,
             windowsOptimizeAppliedCount = tweaks.Count(t => t.IsApplied),
+            appVersion = AppUpdateService.CurrentVersionText,
+            installKind = updater.DetectInstallKind().ToString(),
             actionLogReadable = logger.ReadRecent(1) is not null
         };
         File.WriteAllText(Path.Combine(AppPaths.LogsDirectory, "self-test.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
