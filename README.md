@@ -2,6 +2,8 @@
 
 W1SLEY Edition, Windows 11 için açık kaynaklı bir performans ve oyun merkezi uygulamasıdır. Fişe takılı kullanımda işlemci boost davranışını yönetir, oyun profilleri oluşturur, sistem sağlığını izler ve desteklenen değişiklikleri geri alma günlüğünde saklar. Pil güç değerlerine dokunmaz.
 
+Sürümler arasındaki değişiklikler için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
+
 > Bu proje donanım hız aşırtması yapmaz. Windows güç planındaki işlemci boost davranışını değiştirir. Sonuçlar işlemci, BIOS/EC, soğutma ve üretici yazılımına göre değişebilir.
 
 ## Güç modları
@@ -27,7 +29,11 @@ W1SLEY Edition, Windows 11 için açık kaynaklı bir performans ve oyun merkezi
 - Hızlı/tam güvenlik taraması başlatma ve sistem sağlığı kontrolü
 - Kernel-Power, BugCheck, WHEA ve ekran sürücüsü olayları için çökme dedektörü
 - İşlem günlüğü ve desteklenen ayarlar için geri alma merkezi
+- Uygulama içi toast bildirimleri ve en son 60 kaydı saklayan bildirim geçmişi
+- Benchmark ve güvenlik taraması için iptal isteği gönderebilen ortak ilerleme pencereleri
+- Ana panel, kurulum sihirbazı, onay ve işlem pencerelerinde tutarlı koyu başlık çubuğu
 - Tepsi menüsü ve özelleştirilebilir klavye kısayolları
+- Tutarlı Obsidian-Crimson görsel sistemi, sayfa başlıkları ve arama destekli başlangıç görünümü
 
 ## Gereksinimler
 
@@ -53,13 +59,13 @@ dotnet build .\W1sleyEdition.csproj -c Release
 Self-contained yayın ve ZIP üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.3.0
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.2
 ```
 
 Inno Setup kurucusunu da üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.3.0 -BuildInstaller
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.2 -BuildInstaller
 ```
 
 ## Güvenlik ve gizlilik

@@ -10,6 +10,7 @@ public static class AppPaths
     public static string ToolsDirectory { get; } = Path.Combine(DataDirectory, "Tools");
     public static string UpdatesDirectory { get; } = Path.Combine(DataDirectory, "Updates");
     public static string ActionLogPath { get; } = Path.Combine(LogsDirectory, "actions.jsonl");
+    public static string NotificationHistoryPath { get; } = Path.Combine(DataDirectory, "notifications.json");
     public static string ProfilesPath { get; } = Path.Combine(DataDirectory, "profiles.json");
     public static string StartupBackupPath { get; } = Path.Combine(DataDirectory, "startup-backup.json");
     public static string RecoveryScriptPath { get; } = Path.Combine(DataDirectory, "recover-safe.cmd");

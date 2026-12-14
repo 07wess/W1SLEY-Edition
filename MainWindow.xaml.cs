@@ -5,8 +5,10 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -43,6 +45,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _profileTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _updateCheckTimer = new() { Interval = TimeSpan.FromHours(6) };
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(6) };
+    private readonly DispatcherTimer _notificationSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
     private readonly ObservableCollection<ProcessItem> _processes = [];
     private readonly ObservableCollection<StartupItem> _startupItems = [];
@@ -53,8 +57,11 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ActionLogEntry> _logs = [];
     private readonly ObservableCollection<CrashEventItem> _crashEvents = [];
     private readonly ObservableCollection<WindowsOptimizeTweakItem> _winTweaks = [];
+    private readonly ObservableCollection<AppNotificationRecord> _notificationHistory = [];
+    private readonly NotificationHistoryService _notificationHistoryService = new();
 
     private readonly ICollectionView _processesView;
+    private readonly ICollectionView _startupItemsView;
     private readonly ICollectionView _appsView;
     private readonly ICollectionView _winTweaksView;
 
@@ -68,10 +75,13 @@ public partial class MainWindow : Window
     private readonly Forms.ToolStripMenuItem _trayStatusItem = new("Hazır") { Enabled = false };
     private readonly Forms.ToolStripMenuItem _trayProfilesMenu = new("Oyun Profilleri");
     private readonly Forms.ToolStripMenuItem _trayUpdateItem = new("Güncellemeleri Denetle");
+    private static readonly Lazy<System.Media.SoundPlayer?> NotificationSoundPlayer = new(CreateNotificationSoundPlayer);
 
     private CancellationTokenSource? _benchmarkCancellation;
     private CancellationTokenSource? _securityScanCancellation;
     private CancellationTokenSource? _updateDownloadCancellation;
+    private OperationProgressWindow? _benchmarkProgressWindow;
+    private OperationProgressWindow? _securityProgressWindow;
 
     private UpdateCheckResult? _latestUpdate;
     private double? _lastBenchmarkScore;
@@ -87,9 +97,11 @@ public partial class MainWindow : Window
     private bool _updateBannerDismissed;
     private bool _loadingHotkeys;
     private bool _loadingUpdateSettings;
+    private bool _notificationSoundEnabled = true;
     private bool _isClosing;
     private string? _trayNotifiedVersion;
     private DateTimeOffset _lastTemperatureWarning = DateTimeOffset.MinValue;
+    private int _unreadNotificationCount;
 
     public MainWindow()
     {
@@ -112,7 +124,9 @@ public partial class MainWindow : Window
         _processesView.Filter = FilterProcess;
         ProcessesGrid.ItemsSource = _processesView;
 
-        StartupGrid.ItemsSource = _startupItems;
+        _startupItemsView = CollectionViewSource.GetDefaultView(_startupItems);
+        _startupItemsView.Filter = FilterStartup;
+        StartupGrid.ItemsSource = _startupItemsView;
         ProfilesGrid.ItemsSource = _profiles;
         DiscoveredGamesList.ItemsSource = _discoveredGames;
         HealthGrid.ItemsSource = _healthItems;
@@ -123,6 +137,8 @@ public partial class MainWindow : Window
 
         LogsGrid.ItemsSource = _logs;
         CrashEventsGrid.ItemsSource = _crashEvents;
+        NotificationHistoryList.ItemsSource = _notificationHistory;
+        LoadNotificationHistory();
 
         foreach (var tweak in _winOpt.CreateDefaultTweaks()) _winTweaks.Add(tweak);
         _winTweaksView = CollectionViewSource.GetDefaultView(_winTweaks);
@@ -153,6 +169,12 @@ public partial class MainWindow : Window
         _monitorTimer.Tick += MonitorTimer_Tick;
         _profileTimer.Tick += ProfileTimer_Tick;
         _updateCheckTimer.Tick += async (_, _) => await CheckForUpdatesAsync(userInitiated: false);
+        _toastTimer.Tick += (_, _) => DismissToast();
+        _notificationSaveTimer.Tick += (_, _) =>
+        {
+            _notificationSaveTimer.Stop();
+            PersistNotificationHistory();
+        };
         _gameProfiles.SessionChanged += GameProfiles_SessionChanged;
 
         try { _trayIcon.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!); }
@@ -181,21 +203,21 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private static readonly (string Title, string Subtitle)[] NavigationPages =
+    private static readonly (string Title, string Subtitle, string Section)[] NavigationPages =
     [
-        ("Ana Panel", "Sistem performansını anlık izle ve güvenle yönet."),
-        ("RAM ve İşlemler", "Arka plan yükünü incele, güvenli süreçleri seçerek hafiflet."),
-        ("Mini Benchmark", "Seçili güç modunun kısa ve güvenli performans ölçümünü yap."),
-        ("Başlangıç", "Windows ile açılan uygulamaları tek noktadan yönet."),
-        ("Oyun Profilleri", "Oyunlara özel performans ve arka plan davranışı oluştur."),
-        ("Güvenlik ve Sağlık", "Tehdit, aygıt, disk ve kritik Windows olay kontrollerini çalıştır."),
-        ("Uygulama Temizleyici", "İsteğe bağlı Windows paketlerini kontrollü biçimde kaldır."),
-        ("Log ve Geri Al", "Yapılan değişiklikleri incele ve desteklenen işlemleri geri al."),
-        ("Ağ & DPI Paneli", "Oyun ping, TCP latency ve DNS optimizasyon ayarları."),
-        ("Kısayol Ayarları", "Küresel kısayol tuşlarını (Hotkeys) kişiselleştir."),
-        ("Çökme Dedektörü", "Beklenmeyen kapanma, mavi ekran, WHEA ve ekran sürücüsü olaylarını incele."),
-        ("Windows Optimize", "Arka planda boşta RAM ve kaynak tüketen gereksiz Windows servislerini ve ayarlarını kapat."),
-        ("Güncelleme Merkezi", "Yeni sürümleri denetle, sürüm notlarını incele ve tek tıkla güncelle.")
+        ("Ana Panel", "Sistem performansını anlık izle ve güvenle yönet.", "SİSTEM  /  GENEL DURUM"),
+        ("RAM ve İşlemler", "Arka plan yükünü incele, güvenli süreçleri seçerek hafiflet.", "PERFORMANS  /  BELLEK"),
+        ("Mini Benchmark", "Seçili güç modunun kısa ve güvenli performans ölçümünü yap.", "PERFORMANS  /  ÖLÇÜM"),
+        ("Başlangıç", "Windows ile açılan uygulamaları tek noktadan yönet.", "SİSTEM  /  BAŞLANGIÇ"),
+        ("Oyun Profilleri", "Oyunlara özel performans ve arka plan davranışı oluştur.", "OYUN  /  PROFİLLER"),
+        ("Güvenlik ve Sağlık", "Tehdit, aygıt, disk ve kritik Windows olay kontrollerini çalıştır.", "SİSTEM  /  GÜVENLİK"),
+        ("Uygulama Temizleyici", "İsteğe bağlı Windows paketlerini kontrollü biçimde kaldır.", "SİSTEM  /  UYGULAMALAR"),
+        ("Log ve Geri Al", "Yapılan değişiklikleri incele ve desteklenen işlemleri geri al.", "SİSTEM  /  İŞLEM GEÇMİŞİ"),
+        ("Ağ & DPI Paneli", "Oyun ping, TCP latency ve DNS optimizasyon ayarları.", "AĞ  /  BAĞLANTI"),
+        ("Kısayol Ayarları", "Küresel kısayol tuşlarını (Hotkeys) kişiselleştir.", "UYGULAMA  /  KISAYOLLAR"),
+        ("Çökme Dedektörü", "Beklenmeyen kapanma, mavi ekran, WHEA ve ekran sürücüsü olaylarını incele.", "SİSTEM  /  TANI"),
+        ("Windows Optimize", "Arka planda boşta RAM ve kaynak tüketen gereksiz Windows servislerini ve ayarlarını kapat.", "SİSTEM  /  OPTİMİZASYON"),
+        ("Güncelleme Merkezi", "Yeni sürümleri denetle, sürüm notlarını incele ve tek tıkla güncelle.", "UYGULAMA  /  GÜNCELLEMELER")
     ];
 
     private void NavigationButton_Checked(object sender, RoutedEventArgs e)
@@ -203,11 +225,15 @@ public partial class MainWindow : Window
         if (sender is not RadioButton item ||
             !int.TryParse(item.Tag?.ToString(), out var index) ||
             index < 0 || index >= NavigationPages.Length ||
-            MainTabs is null || PageTitleText is null || PageSubtitleText is null) return;
+            MainTabs is null || PageTitleText is null || PageSubtitleText is null || PageEyebrowText is null) return;
 
+        var previousIndex = MainTabs.SelectedIndex;
         MainTabs.SelectedIndex = index;
+        if (previousIndex >= 0 && previousIndex != index) AnimatePageTransition();
+        if (index == 0) RenderAllSparklines();
         PageTitleText.Text = NavigationPages[index].Title;
         PageSubtitleText.Text = NavigationPages[index].Subtitle;
+        PageEyebrowText.Text = NavigationPages[index].Section;
         UpdateUpdateBannerVisibilityForTab(index);
         if (index == 6 && IsLoaded && _apps.Count == 0) _ = ScanAppsAsync(false);
         if (index == 10 && IsLoaded && _crashEvents.Count == 0) _ = RefreshCrashEventsAsync(false);
@@ -250,6 +276,36 @@ public partial class MainWindow : Window
     private void GoToUpdatesTab_Click(object sender, RoutedEventArgs e) => NavigateToTab(12);
     private void GoToWinOptimizeTab_Click(object sender, RoutedEventArgs e) => NavigateToTab(11);
     private void GoToNetworkTab_Click(object sender, RoutedEventArgs e) => NavigateToTab(8);
+
+    private void AnimatePageTransition()
+    {
+        if (!IsLoaded || !IsVisible || !SystemParameters.ClientAreaAnimation) return;
+
+        var slide = MainTabs.RenderTransform as TranslateTransform;
+        if (slide is null)
+        {
+            slide = new TranslateTransform();
+            MainTabs.RenderTransform = slide;
+        }
+
+        MainTabs.BeginAnimation(UIElement.OpacityProperty, null);
+        slide.BeginAnimation(TranslateTransform.XProperty, null);
+
+        var easing = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+        var fade = new DoubleAnimation(0.88, 1, TimeSpan.FromMilliseconds(150))
+        {
+            EasingFunction = easing
+        };
+        fade.Completed += (_, _) => MainTabs.BeginAnimation(UIElement.OpacityProperty, null);
+        MainTabs.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+
+        var movement = new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(190))
+        {
+            EasingFunction = easing
+        };
+        movement.Completed += (_, _) => slide.BeginAnimation(TranslateTransform.XProperty, null);
+        slide.BeginAnimation(TranslateTransform.XProperty, movement, HandoffBehavior.SnapshotAndReplace);
+    }
 
     private void ToggleWindowState()
     {
@@ -343,7 +399,7 @@ public partial class MainWindow : Window
         {
             if (!_isClosing)
             {
-                var answer = MessageBox.Show("Bir oyun profili aktif. Tepsiye küçültürsen izleme ve otomatik geri yükleme devam eder. Tepsiye küçültülsün mü?", "W1SLEY Edition", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                var answer = ShowThemedDialog("Bir oyun profili aktif. Tepsiye küçültürsen izleme ve otomatik geri yükleme devam eder. Tepsiye küçültülsün mü?", "W1SLEY Edition", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                 if (answer == MessageBoxResult.Yes)
                 {
                     e.Cancel = true;
@@ -357,10 +413,15 @@ public partial class MainWindow : Window
         }
         if (_isClosing)
         {
+            _benchmarkProgressWindow?.Finish();
+            _securityProgressWindow?.Finish();
+            PersistNotificationHistory();
             _hotkeys?.Dispose();
             _monitorTimer.Stop();
             _profileTimer.Stop();
             _updateCheckTimer.Stop();
+            _toastTimer.Stop();
+            _notificationSaveTimer.Stop();
             _benchmarkCancellation?.Cancel();
             _securityScanCancellation?.Cancel();
             _updateDownloadCancellation?.Cancel();
@@ -370,6 +431,7 @@ public partial class MainWindow : Window
         else
         {
             e.Cancel = true;
+            HideToastImmediately();
             Hide();
             _trayIcon.Visible = true;
         }
@@ -386,11 +448,11 @@ public partial class MainWindow : Window
         try
         {
             var snapshot = await _monitor.CaptureAsync();
-            CpuUsageText.Text = $"{snapshot.CpuPercent:N0}%";
+            SetTelemetryText(CpuUsageText, $"{snapshot.CpuPercent:N0}%");
             CpuMhzText.Text = snapshot.CpuMhz > 0 ? $"Canlı {snapshot.CpuMhz / 1000d:N2} GHz • {snapshot.CpuMhz:N0} MHz" : "Canlı GHz okunamadı";
-            CpuProgress.Value = snapshot.CpuPercent;
+            SetTelemetryProgress(CpuProgress, snapshot.CpuPercent);
 
-            CpuTempText.Text = snapshot.CpuTemperature is double cpuTemp ? $"{cpuTemp:N0} °C" : "-- °C";
+            SetTelemetryText(CpuTempText, snapshot.CpuTemperature is double cpuTemp ? $"{cpuTemp:N0} °C" : "-- °C");
             CpuTempText.Foreground = snapshot.CpuTemperature switch
             {
                 >= 90 => (System.Windows.Media.Brush)FindResource("DangerBrush"),
@@ -399,20 +461,20 @@ public partial class MainWindow : Window
             };
             CpuTempSourceText.Text = snapshot.CpuTemperature is null ? snapshot.CpuTemperatureSource : $"CPU • {snapshot.CpuTemperatureSource}";
 
-            RamUsageText.Text = $"{snapshot.MemoryPercent:N0}%";
+            SetTelemetryText(RamUsageText, $"{snapshot.MemoryPercent:N0}%");
             RamDetailText.Text = $"{snapshot.UsedMemoryMb / 1024d:N1} / {snapshot.TotalMemoryMb / 1024d:N1} GB kullanılıyor";
             RamAvailableText.Text = $"{snapshot.AvailableMemoryMb / 1024d:N1} GB kullanılabilir";
-            RamProgress.Value = snapshot.MemoryPercent;
+            SetTelemetryProgress(RamProgress, snapshot.MemoryPercent);
 
             GpuNameText.Text = snapshot.GpuName;
-            GpuUsageText.Text = snapshot.GpuPercent is int gpu ? $"{gpu}%" : "--%";
+            SetTelemetryText(GpuUsageText, snapshot.GpuPercent is int gpu ? $"{gpu}%" : "--%");
             GpuClockText.Text = snapshot.GpuCoreClockMhz is int coreClock ? $"Çekirdek {coreClock:N0} MHz" : "Çekirdek -- MHz";
             GpuVramText.Text = snapshot.GpuMemoryUsedMb is long used && snapshot.GpuMemoryTotalMb is long total
                 ? $"VRAM {used / 1024d:N1} / {total / 1024d:N1} GB"
                 : "VRAM -- / -- GB";
-            GpuProgress.Value = snapshot.GpuPercent ?? 0;
+            SetTelemetryProgress(GpuProgress, snapshot.GpuPercent ?? 0);
 
-            GpuTempText.Text = snapshot.GpuTemperature is int temp ? $"{temp} °C" : "-- °C";
+            SetTelemetryText(GpuTempText, snapshot.GpuTemperature is int temp ? $"{temp} °C" : "-- °C");
             GpuTempText.Foreground = snapshot.GpuTemperature switch
             {
                 >= 85 => (System.Windows.Media.Brush)FindResource("DangerBrush"),
@@ -425,7 +487,8 @@ public partial class MainWindow : Window
             PushSparkSample(_cpuHistory, snapshot.CpuPercent);
             PushSparkSample(_ramHistory, snapshot.MemoryPercent);
             PushSparkSample(_gpuHistory, snapshot.GpuPercent ?? 0);
-            RenderAllSparklines();
+            if (MainTabs.SelectedIndex == 0 && IsVisible)
+                RenderAllSparklines();
 
             CheckTemperatureWarnings(snapshot);
 
@@ -451,6 +514,55 @@ public partial class MainWindow : Window
     {
         history.Enqueue(Math.Clamp(value, 0, 100));
         while (history.Count > SparklineCapacity) history.Dequeue();
+    }
+
+    private void SetTelemetryProgress(System.Windows.Controls.ProgressBar bar, double value)
+    {
+        var target = Math.Clamp(value, bar.Minimum, bar.Maximum);
+        var current = bar.Value;
+        bar.BeginAnimation(RangeBase.ValueProperty, null);
+        bar.Value = target;
+
+        if (!IsLoaded || !IsVisible || MainTabs.SelectedIndex != 0 ||
+            !SystemParameters.ClientAreaAnimation || Math.Abs(current - target) < 0.5)
+            return;
+
+        var animation = new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        animation.Completed += (_, _) => bar.BeginAnimation(RangeBase.ValueProperty, null);
+        bar.BeginAnimation(RangeBase.ValueProperty, animation, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private void SetTelemetryText(TextBlock textBlock, string value)
+    {
+        if (textBlock.Text == value) return;
+        textBlock.Text = value;
+
+        if (!IsLoaded || !IsVisible || MainTabs.SelectedIndex != 0 || !SystemParameters.ClientAreaAnimation)
+            return;
+
+        textBlock.BeginAnimation(UIElement.OpacityProperty, null);
+        var fade = new DoubleAnimation(0.72, 1, TimeSpan.FromMilliseconds(130))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        fade.Completed += (_, _) => textBlock.BeginAnimation(UIElement.OpacityProperty, null);
+        textBlock.BeginAnimation(UIElement.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private static void PulseCriticalReading(TextBlock textBlock)
+    {
+        if (!textBlock.IsVisible || !SystemParameters.ClientAreaAnimation) return;
+        textBlock.BeginAnimation(UIElement.OpacityProperty, null);
+        var pulse = new DoubleAnimation(1, 0.62, TimeSpan.FromMilliseconds(120))
+        {
+            AutoReverse = true,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        pulse.Completed += (_, _) => textBlock.BeginAnimation(UIElement.OpacityProperty, null);
+        textBlock.BeginAnimation(UIElement.OpacityProperty, pulse, HandoffBehavior.SnapshotAndReplace);
     }
 
     private void SparkCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RenderAllSparklines();
@@ -538,23 +650,42 @@ public partial class MainWindow : Window
              SelectedBg: System.Windows.Media.Color.FromRgb(18, 37, 29), SelectedBorder: System.Windows.Media.Color.FromRgb(63, 208, 143))
         };
 
-        var inactiveBg = new SolidColorBrush(System.Windows.Media.Color.FromRgb(18, 21, 29));
-        var inactiveBorder = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 46, 60));
+        var inactiveBg = System.Windows.Media.Color.FromRgb(18, 21, 29);
+        var inactiveBorder = System.Windows.Media.Color.FromRgb(40, 46, 60);
 
         foreach (var item in cards)
         {
             var selected = item.Mode == selectedMode;
-            item.Button.Background = selected ? new SolidColorBrush(item.SelectedBg) : inactiveBg;
-            item.Button.BorderBrush = selected ? new SolidColorBrush(item.SelectedBorder) : inactiveBorder;
+            item.Button.Background = TransitionBrushColor(item.Button.Background, selected ? item.SelectedBg : inactiveBg);
+            item.Button.BorderBrush = TransitionBrushColor(item.Button.BorderBrush, selected ? item.SelectedBorder : inactiveBorder);
             item.Button.Opacity = selected ? 1 : 0.88;
             if (item.Badge is not null)
                 item.Badge.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
+    private static System.Windows.Media.Brush TransitionBrushColor(System.Windows.Media.Brush? current, System.Windows.Media.Color target)
+    {
+        if (!SystemParameters.ClientAreaAnimation || current is not SolidColorBrush solid)
+            return new SolidColorBrush(target);
+
+        var brush = solid.CloneCurrentValue();
+        var animation = new ColorAnimation(brush.Color, target, TimeSpan.FromMilliseconds(170))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        animation.Completed += (_, _) =>
+        {
+            brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            brush.Color = target;
+        };
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, animation, HandoffBehavior.SnapshotAndReplace);
+        return brush;
+    }
+
     private async void AggressiveModeButton_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show(
+        var answer = ShowThemedDialog(
             "Agresif Performans işlemciyi boost frekansına daha hızlı taşır; güç tüketimini, sıcaklığı ve fan sesini artırabilir. Bazı BIOS/işlemci kombinasyonlarında kararsızlığa yol açabilir. Devam edilsin mi?",
             "Agresif Performans Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
@@ -649,7 +780,7 @@ public partial class MainWindow : Window
         var selected = _processes.Where(item => item.IsSelected && !item.IsProtected).ToList();
         if (selected.Count > 0)
         {
-            var answer = MessageBox.Show($"W1SLEY {selected.Count} arka plan işlemini kapatacak. Devam edilsin mi?", "Akıllı Hızlandırma", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var answer = ShowThemedDialog($"W1SLEY {selected.Count} arka plan işlemini kapatacak. Devam edilsin mi?", "Akıllı Hızlandırma", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes) return;
         }
         SetStatus("Gereksiz arka plan yükü hafifletiliyor…");
@@ -668,7 +799,7 @@ public partial class MainWindow : Window
     {
         if (force)
         {
-            var answer = MessageBox.Show(
+            var answer = ShowThemedDialog(
                 "Zorla RAM temizliği bütün erişilebilir süreçlerin çalışma kümelerini ve Windows standby önbelleğini boşaltır. RAM yüzdesi geçici düşebilir; uygulamalar yeniden belleğe alınırken mikro takılma ve disk sayfalaması oluşabilir. Devam edilsin mi?",
                 "Zorla RAM Temizliği", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
@@ -682,11 +813,12 @@ public partial class MainWindow : Window
                 : await _memOpt.RunSafeMaintenanceAsync();
             RefreshProcesses();
             await CaptureSystemAsync();
-            MessageBox.Show(
+            ShowToast(
+                force ? "Zorla RAM temizliği tamamlandı" : "Güvenli RAM bakımı tamamlandı",
                 force
-                    ? $"Zorla RAM temizliği tamamlandı.\n\nÖlçülen çalışma kümesi farkı: ~{freedMb} MB"
-                    : $"Güvenli RAM bakımı tamamlandı.\n\nYalnızca W1SLEY belleği düzenlendi; ölçülen fark: ~{freedMb} MB",
-                "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Information);
+                    ? $"Ölçülen çalışma kümesi farkı: ~{freedMb:N0} MB"
+                    : $"Yalnızca W1SLEY belleği düzenlendi. Ölçülen fark: ~{freedMb:N0} MB",
+                ToastKind.Success);
             SetStatus(force ? "Zorla RAM temizliği tamamlandı" : "Güvenli RAM bakımı tamamlandı");
         }
         catch (Exception ex) { ShowError(ex.Message); }
@@ -696,7 +828,7 @@ public partial class MainWindow : Window
     {
         RefreshProcesses();
         var selected = _processes.Where(item => item.IsSelected && !item.IsProtected).ToList();
-        var answer = MessageBox.Show(
+        var answer = ShowThemedDialog(
             $"Oyun Modu şunları uygulayacak:\n\n• Tam Performans\n• {selected.Count} önerilen arka plan işlemini kapatma\n• Bütün süreç çalışma kümelerini ve standby RAM'i zorla boşaltma\n\nZorla RAM boşaltma sonrasında önbellek yeniden oluşurken kısa süreli mikro takılma veya sayfalama olabilir. Devam edilsin mi?",
             "Oyun Modu Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
@@ -710,7 +842,7 @@ public partial class MainWindow : Window
             RefreshProcesses();
             await CaptureSystemAsync();
             await RefreshPowerModeAsync();
-            MessageBox.Show($"OYUN MODU ETKİNLEŞTİRİLDİ\n\n• Güç Profili: Tam Performans\n• Kapatılan arka plan uygulaması: {optimization.Closed}\n• Zorla RAM farkı: ~{forcedFreedMb} MB", "W1SLEY Edition Game Boost", MessageBoxButton.OK, MessageBoxImage.Information);
+            ShowToast("Oyun modu etkin", $"Tam Performans • {optimization.Closed} arka plan uygulaması kapatıldı • ölçülen RAM farkı ~{forcedFreedMb:N0} MB", ToastKind.Success);
             SetStatus("Oyun Modu — Tam Performans etkin");
         }
         catch (Exception ex) { ShowError(ex.Message); }
@@ -726,12 +858,15 @@ public partial class MainWindow : Window
 
     private async void ApplyNetworkLatency_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show(
+        var answer = ShowThemedDialog(
             "TCP ACK ve NoDelay ayarları yalnızca etkin Ethernet/Wi-Fi bağdaştırıcısına yazılacak. Önceki değerler Log ve Geri Al bölümüne kaydedilecek. Devam edilsin mi?",
             "Ağ Gecikme Ayarı", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         bool ok = await _netOpt.ApplyLatencyOptimizationAsync();
-        MessageBox.Show(ok ? "TCP Latency ve Ack Frequency ayarları uygulandı, doğrulandı ve geri alma kaydı oluşturuldu." : "Ağ ayarları uygulanamadı veya doğrulanamadı.", "Ağ Optimizasyonu", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Error);
+        if (ok)
+            ShowToast("Ağ ayarı uygulandı", "TCP Latency ve Ack Frequency doğrulandı; geri alma kaydı oluşturuldu.", ToastKind.Success);
+        else
+            ShowError("Ağ ayarları uygulanamadı veya doğrulanamadı.");
     }
 
     private async void CloudflareDns_Click(object sender, RoutedEventArgs e)
@@ -773,7 +908,10 @@ public partial class MainWindow : Window
             bool ok = await _netOpt.ResetDnsToDhcpAsync();
             await _netOpt.FlushDnsCacheAsync();
             await RefreshActiveDnsAsync();
-            MessageBox.Show(ok ? "Özel DNS kapatıldı, varsayılan (DHCP) otomatik DNS'e dönüldü ve önbellek temizlendi." : "DNS sıfırlama işlemi tamamlanamadı.", "DNS Ayarları", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Error);
+            if (ok)
+                ShowToast("DNS varsayılana döndürüldü", "DHCP DNS geri yüklendi ve önbellek temizlendi.", ToastKind.Success);
+            else
+                ShowError("DNS sıfırlama işlemi tamamlanamadı.");
         }
         finally { await RefreshPowerModeAsync(); }
     }
@@ -888,9 +1026,10 @@ public partial class MainWindow : Window
         };
         var saved = _hotkeys.SaveConfig(config);
         UpdateHotkeyPreviews();
-        MessageBox.Show(
-            saved ? "Kısayol tuşları güncellendi." : "Kısayollar kaydedilemedi. Tuşların farklı ve başka bir uygulama tarafından kullanılmıyor olduğundan emin ol.",
-            "W1SLEY Edition", MessageBoxButton.OK, saved ? MessageBoxImage.Information : MessageBoxImage.Error);
+        if (saved)
+            ShowToast("Kısayollar güncellendi", "Yeni klavye kısayolları kaydedildi.", ToastKind.Success);
+        else
+            ShowError("Kısayollar kaydedilemedi. Tuşların farklı ve başka bir uygulama tarafından kullanılmıyor olduğundan emin ol.");
     }
 
     #endregion
@@ -905,13 +1044,22 @@ public partial class MainWindow : Window
         var currentMode = await _powerModes.GetCurrentModeAsync();
         if (PowerModeService.RequiresWarning(currentMode))
         {
-            var answer = MessageBox.Show(
+            var answer = ShowThemedDialog(
                 $"{PowerModeService.Label(currentMode)} açık. {seconds} saniyelik CPU testi güç tüketimini ve sıcaklığı hızla yükseltebilir. Soğutmanın yeterli olduğundan emin misin?",
                 "Agresif Benchmark Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
         }
 
         _benchmarkCancellation = new CancellationTokenSource();
+        _benchmarkProgressWindow = new OperationProgressWindow(
+            seconds > 20 ? "Uzun Mini Benchmark" : "Mini Benchmark",
+            "CPU performansı ölçülüyor…",
+            "Test boyunca güç tüketimi ve sıcaklık artabilir. İptal isteği testi durdurur.")
+        {
+            Owner = this
+        };
+        _benchmarkProgressWindow.CancelRequested += (_, _) => _benchmarkCancellation?.Cancel();
+        _benchmarkProgressWindow.Show();
         BenchmarkButton.IsEnabled = false;
         LongBenchmarkButton.IsEnabled = false;
         CancelBenchmarkButton.IsEnabled = true;
@@ -922,6 +1070,7 @@ public partial class MainWindow : Window
         {
             BenchmarkProgress.Value = value;
             BenchmarkScoreText.Text = $"{value:N0}%";
+            _benchmarkProgressWindow?.Report(value, "CPU performansı ölçülüyor…");
         });
         try
         {
@@ -932,6 +1081,7 @@ public partial class MainWindow : Window
             BenchmarkModeText.Text = "ÖLÇÜM TAMAMLANDI";
             BenchmarkScoreText.Text = $"{result.Score:N0} K";
             BenchmarkResultText.Text = $"işlem/sn • {result.Workers} iş parçacığı • {result.Seconds} saniye tamamlandı";
+            ShowToast("Benchmark tamamlandı", $"{result.Score:N0} K işlem/sn • {result.Seconds} saniye • {result.Workers} iş parçacığı", ToastKind.Success);
         }
         catch (OperationCanceledException)
         {
@@ -942,6 +1092,8 @@ public partial class MainWindow : Window
         catch (Exception ex) { ShowError(ex.Message); }
         finally
         {
+            _benchmarkProgressWindow?.Finish();
+            _benchmarkProgressWindow = null;
             BenchmarkButton.IsEnabled = true;
             LongBenchmarkButton.IsEnabled = true;
             CancelBenchmarkButton.IsEnabled = false;
@@ -950,7 +1102,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CancelBenchmarkButton_Click(object sender, RoutedEventArgs e) => _benchmarkCancellation?.Cancel();
+    private void CancelBenchmarkButton_Click(object sender, RoutedEventArgs e)
+    {
+        _benchmarkCancellation?.Cancel();
+        _benchmarkProgressWindow?.Report(null, "Benchmark durduruluyor…");
+    }
 
     #endregion
 
@@ -960,8 +1116,10 @@ public partial class MainWindow : Window
     {
         _startupItems.Clear();
         foreach (var item in _startup.GetItems()) _startupItems.Add(item);
+        _startupItemsView.Refresh();
         UpdateStartupSummary();
-        if (_startupItems.Count > 0) Dispatcher.BeginInvoke(() => StartupGrid.ScrollIntoView(_startupItems[0]), DispatcherPriority.Loaded);
+        var firstVisible = _startupItemsView.Cast<StartupItem>().FirstOrDefault();
+        if (firstVisible is not null) Dispatcher.BeginInvoke(() => StartupGrid.ScrollIntoView(firstVisible), DispatcherPriority.Loaded);
     }
 
     private void UpdateStartupSummary()
@@ -971,6 +1129,31 @@ public partial class MainWindow : Window
         StartupEnabledText.Text = _startupItems.Count(item => item.IsEnabled).ToString("N0");
         StartupDisabledText.Text = _startupItems.Count(item => !item.IsEnabled).ToString("N0");
         StartupManageableText.Text = _startupItems.Count(item => item.CanToggle).ToString("N0");
+        var visibleCount = _startupItemsView.Cast<StartupItem>().Count();
+        StartupVisibleCountText.Text = $"{visibleCount:N0} / {_startupItems.Count:N0} kayıt";
+        StartupEmptyStatePanel.Visibility = visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private bool FilterStartup(object item)
+    {
+        if (item is not StartupItem startup) return false;
+        if (StartupManageableFilterCheckBox?.IsChecked == true && !startup.CanToggle) return false;
+        var search = StartupSearchBox?.Text.Trim() ?? "";
+        return search.Length == 0 || startup.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+               startup.Command.Contains(search, StringComparison.CurrentCultureIgnoreCase) ||
+               startup.Location.Contains(search, StringComparison.CurrentCultureIgnoreCase);
+    }
+
+    private void StartupSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _startupItemsView.Refresh();
+        UpdateStartupSummary();
+    }
+
+    private void StartupManageableFilter_Changed(object sender, RoutedEventArgs e)
+    {
+        _startupItemsView.Refresh();
+        UpdateStartupSummary();
     }
 
     private void RefreshStartupButton_Click(object sender, RoutedEventArgs e) => RefreshStartup();
@@ -978,11 +1161,19 @@ public partial class MainWindow : Window
     private void StartupGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (StartupSelectionText is null) return;
-        StartupSelectionText.Text = StartupGrid.SelectedItem is not StartupItem item
-            ? "Bir öğe seçerek başlangıç durumunu değiştirebilirsin."
-            : item.CanToggle
-                ? $"{item.Name} seçildi • kullanıcı başlangıç girdisi güvenle değiştirilebilir"
-                : $"{item.Name} seçildi • sistem girdisi salt okunur";
+        if (StartupGrid.SelectedItem is not StartupItem item)
+        {
+            StartupSelectionText.Text = "Bir girdiyi seçerek durumunu inceleyebilir ve yönetebilirsin.";
+            StartupToggleButton.IsEnabled = false;
+            StartupToggleButton.Content = "Seçili girdiyi yönet";
+            return;
+        }
+
+        StartupSelectionText.Text = item.CanToggle
+            ? $"{item.Name} seçildi • bu kullanıcı girdisi güvenle değiştirilebilir"
+            : $"{item.Name} seçildi • Windows girdisi koruma amacıyla salt okunur";
+        StartupToggleButton.IsEnabled = item.CanToggle;
+        StartupToggleButton.Content = item.IsEnabled ? "Başlangıçtan kaldır" : "Başlangıçta aç";
     }
 
     private async void ToggleStartupButton_Click(object sender, RoutedEventArgs e)
@@ -1077,7 +1268,7 @@ public partial class MainWindow : Window
         var selectedMode = ProfileModeCombo.SelectedValue is PowerMode mode ? mode : PowerMode.StablePerformance;
         if (PowerModeService.RequiresWarning(selectedMode))
         {
-            var answer = MessageBox.Show(
+            var answer = ShowThemedDialog(
                 $"Bu profil oyun açıldığında otomatik olarak {PowerModeService.Label(selectedMode)} uygulayacak. Güç tüketimi ve sıcaklık artabilir; donanım uyumluluğu kullanıcı sorumluluğundadır. Profil kaydedilsin mi?",
                 "Agresif Oyun Profili Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
@@ -1103,7 +1294,7 @@ public partial class MainWindow : Window
     private void DeleteProfileButton_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilesGrid.SelectedItem is not GameProfile profile) return;
-        var answer = MessageBox.Show($"'{profile.Name}' oyun profili silinsin mi?", "Profili Sil", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        var answer = ShowThemedDialog($"'{profile.Name}' oyun profili silinsin mi?", "Profili Sil", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
         _profiles.Remove(profile);
         _gameProfiles.Save(_profiles);
@@ -1133,7 +1324,7 @@ public partial class MainWindow : Window
     {
         if (PowerModeService.RequiresWarning(profile.Mode))
         {
-            var answer = MessageBox.Show(
+            var answer = ShowThemedDialog(
                 $"'{profile.Name}' {PowerModeService.Label(profile.Mode)} kullanacak. Bu mod daha yüksek sıcaklık ve güç tüketimi oluşturabilir. Oyun şimdi başlatılsın mı?",
                 "Agresif Oyun Profili", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
@@ -1245,7 +1436,7 @@ public partial class MainWindow : Window
     {
         if (PowerModeService.RequiresWarning(mode))
         {
-            var answer = MessageBox.Show(
+            var answer = ShowThemedDialog(
                 $"{PowerModeService.Label(mode)} güç tüketimini ve sıcaklığı artırabilir; bazı sistemlerde kararsızlık oluşturabilir. Uygulansın mı?",
                 "Agresif Performans Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
@@ -1293,8 +1484,20 @@ public partial class MainWindow : Window
         }));
     }
 
-    private void ShowTrayNotification(string title, string message, Forms.ToolTipIcon icon)
+    private void ShowTrayNotification(string title, string message, Forms.ToolTipIcon icon, bool recordHistory = true)
     {
+        PlayNotificationSound();
+        if (recordHistory)
+        {
+            var kind = icon switch
+            {
+                Forms.ToolTipIcon.Warning => NotificationKind.Warning,
+                Forms.ToolTipIcon.Error => NotificationKind.Error,
+                _ => NotificationKind.Info
+            };
+            AddNotification(title, message, kind);
+        }
+
         _trayIcon.Visible = true;
         _trayIcon.BalloonTipTitle = title.Length > 63 ? title[..63] : title;
         _trayIcon.BalloonTipText = message.Length > 255 ? message[..255] : message;
@@ -1308,11 +1511,13 @@ public partial class MainWindow : Window
         if (snapshot.CpuTemperature is double cpu && cpu >= 95)
         {
             _lastTemperatureWarning = DateTimeOffset.Now;
+            PulseCriticalReading(CpuTempText);
             ShowTrayNotification("Kritik CPU sıcaklığı", $"CPU {cpu:N0} °C ölçüldü. Yükü azaltıp soğutmayı kontrol et.", Forms.ToolTipIcon.Warning);
         }
         else if (snapshot.GpuTemperature is int gpu && gpu >= 88)
         {
             _lastTemperatureWarning = DateTimeOffset.Now;
+            PulseCriticalReading(GpuTempText);
             ShowTrayNotification("Kritik GPU sıcaklığı", $"GPU {gpu:N0} °C ölçüldü. Yükü azaltıp soğutmayı kontrol et.", Forms.ToolTipIcon.Warning);
         }
     }
@@ -1324,12 +1529,13 @@ public partial class MainWindow : Window
     private async void QuickSecurityScanButton_Click(object sender, RoutedEventArgs e) => await RunSecurityScanAsync(false);
     private async void FullSecurityScanButton_Click(object sender, RoutedEventArgs e)
     {
-        var answer = MessageBox.Show("Tam tarama uzun sürebilir ve tarama sırasında CPU/disk kullanımı artabilir. Şimdi başlatılsın mı?", "Tam Güvenlik Taraması", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var answer = ShowThemedDialog("Tam tarama uzun sürebilir ve tarama sırasında CPU/disk kullanımı artabilir. Şimdi başlatılsın mı?", "Tam Güvenlik Taraması", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer == MessageBoxResult.Yes) await RunSecurityScanAsync(true);
     }
     private async void CancelSecurityScanButton_Click(object sender, RoutedEventArgs e)
     {
         _securityScanCancellation?.Cancel();
+        _securityProgressWindow?.Report(null, "Güvenlik taraması durduruluyor…");
         await _defender.CancelScanAsync();
     }
 
@@ -1342,18 +1548,47 @@ public partial class MainWindow : Window
         CancelSecurityScanButton.IsEnabled = true;
         DefenderProgress.Visibility = Visibility.Visible;
         DefenderResultText.Text = "Tarama çalışıyor…";
+        _securityProgressWindow = new OperationProgressWindow(
+            fullScan ? "Tam güvenlik taraması" : "Hızlı güvenlik taraması",
+            "Windows Defender taraması başlatılıyor…",
+            "İşlem sürerken uygulamayı kullanabilirsin. İptal et düğmesi taramayı durdurma isteği gönderir.")
+        {
+            Owner = this
+        };
+        _securityProgressWindow.CancelRequested += async (_, _) =>
+        {
+            _securityScanCancellation?.Cancel();
+            try { await _defender.CancelScanAsync(); }
+            catch { }
+        };
+        _securityProgressWindow.Show();
+        var scanProgress = new Progress<string>(status => _securityProgressWindow?.Report(null, status));
         try
         {
-            _ = await _defender.StartScanAsync(fullScan, _securityScanCancellation.Token);
+            _ = await _defender.StartScanAsync(fullScan, _securityScanCancellation.Token, scanProgress);
             DefenderResultText.Text = "Tarama tamamlandı.";
+            ShowToast("Güvenlik taraması tamamlandı", "Windows Defender işlemi bitirdi; sonuç kaydı hazır.", ToastKind.Success);
         }
-        catch (Exception ex) { DefenderResultText.Text = "Hata: " + ex.Message; }
+        catch (OperationCanceledException)
+        {
+            DefenderResultText.Text = "Tarama durduruldu.";
+            ShowToast("Güvenlik taraması durduruldu", "İptal isteği Windows Defender'a iletildi.", ToastKind.Warning);
+        }
+        catch (Exception ex)
+        {
+            DefenderResultText.Text = "Hata: " + ex.Message;
+            ShowToast("Güvenlik taraması başarısız", ex.Message, ToastKind.Error);
+        }
         finally
         {
+            _securityProgressWindow?.Finish();
+            _securityProgressWindow = null;
             QuickSecurityScanButton.IsEnabled = true;
             FullSecurityScanButton.IsEnabled = true;
             CancelSecurityScanButton.IsEnabled = false;
             DefenderProgress.Visibility = Visibility.Collapsed;
+            _securityScanCancellation?.Dispose();
+            _securityScanCancellation = null;
         }
     }
 
@@ -1487,7 +1722,7 @@ public partial class MainWindow : Window
         AppsGrid.CommitEdit();
         var selected = _apps.Where(app => app.IsSelected && !app.IsProtected).ToList();
         if (selected.Count == 0) { ShowInfo("Kaldırılabilir en az bir uygulama seç."); return; }
-        var answer = MessageBox.Show(
+        var answer = ShowThemedDialog(
             $"{selected.Count} Windows uygulaması mevcut kullanıcı hesabından kaldırılacak. Bu işlem W1SLEY tarafından otomatik geri alınamaz; gerekirse Microsoft Store üzerinden yeniden kurman gerekir. Devam edilsin mi?",
             "Uygulamaları Kaldır", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
@@ -1497,8 +1732,10 @@ public partial class MainWindow : Window
             var result = await _appCleaner.RemoveAsync(selected);
             await ScanAppsAsync(false);
             var errorText = result.Errors.Count == 0 ? "" : $"\n\nBaşarısız: {result.Errors.Count}\n{string.Join("\n", result.Errors.Take(5))}";
-            MessageBox.Show($"Kaldırılan uygulama: {result.Removed}{errorText}", "Uygulama Temizleyici", MessageBoxButton.OK,
-                result.Errors.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            if (result.Errors.Count == 0)
+                ShowToast("Uygulama temizliği tamamlandı", $"Kaldırılan uygulama: {result.Removed}", ToastKind.Success);
+            else
+                ShowThemedDialog($"Kaldırılan uygulama: {result.Removed}{errorText}", "Uygulama Temizleyici", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception ex) { ShowError(ex.Message); }
         finally { RemoveAppsButton.IsEnabled = true; }
@@ -1532,7 +1769,7 @@ public partial class MainWindow : Window
     {
         if (LogsGrid.SelectedItem is not ActionLogEntry entry) { ShowInfo("Önce bir log kaydı seç."); return; }
         if (!entry.CanUndo) { ShowInfo("Bu işlem otomatik geri alınamıyor."); return; }
-        var answer = MessageBox.Show($"'{entry.Action}' işlemi önceki ayarına geri döndürülsün mü?", "Geri Alma Onayı", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var answer = ShowThemedDialog($"'{entry.Action}' işlemi önceki ayarına geri döndürülsün mü?", "Geri Alma Onayı", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         try
         {
@@ -1714,7 +1951,7 @@ public partial class MainWindow : Window
 
     private async void RevertWinTweaks_Click(object sender, RoutedEventArgs e)
     {
-        var confirm = MessageBox.Show(
+        var confirm = ShowThemedDialog(
             "Seçili Windows optimizasyonları orijinal varsayılan Windows ayarlarına geri döndürülecek. Devam edilsin mi?",
             "W1SLEY Edition",
             MessageBoxButton.YesNo,
@@ -1763,11 +2000,13 @@ public partial class MainWindow : Window
     private void InitializeUpdateUi()
     {
         var settings = _updateService.LoadSettings();
+        _notificationSoundEnabled = settings.NotificationSoundEnabled;
         _loadingUpdateSettings = true;
         try
         {
             AutoCheckUpdatesToggle.IsChecked = settings.AutoCheckOnStartup;
             TrayUpdateNotifyToggle.IsChecked = settings.ShowTrayNotification;
+            NotificationSoundToggle.IsChecked = settings.NotificationSoundEnabled;
         }
         finally
         {
@@ -1924,7 +2163,7 @@ public partial class MainWindow : Window
 
         if (!AppUpdateService.IsPackagedExecutable)
         {
-            var openPage = MessageBox.Show(
+            var openPage = ShowThemedDialog(
                 "Şu anda uygulama geliştirme/dotnet oturumundan çalıştırıldığı için yerinde otomatik değiştirme yapılamıyor.\n\nGitHub Releases sayfasını tarayıcıda açmak ister misin?",
                 "Güncelleme Bilgisi",
                 MessageBoxButton.YesNo,
@@ -1935,7 +2174,7 @@ public partial class MainWindow : Window
 
         if (_gameProfiles.IsActive)
         {
-            var confirmProfile = MessageBox.Show(
+            var confirmProfile = ShowThemedDialog(
                 $"'{_gameProfiles.ActiveProfileName}' oyun profili şu anda aktif. Güncelleme için aktif profil ayarları geri yüklenip uygulama yeniden başlatılacak. Devam edilsin mi?",
                 "Güncelleme Onayı",
                 MessageBoxButton.YesNo,
@@ -2066,6 +2305,8 @@ public partial class MainWindow : Window
         var settings = _updateService.LoadSettings();
         settings.AutoCheckOnStartup = AutoCheckUpdatesToggle?.IsChecked == true;
         settings.ShowTrayNotification = TrayUpdateNotifyToggle?.IsChecked == true;
+        settings.NotificationSoundEnabled = NotificationSoundToggle?.IsChecked == true;
+        _notificationSoundEnabled = settings.NotificationSoundEnabled;
         _updateService.SaveSettings(settings);
     }
 
@@ -2078,17 +2319,245 @@ public partial class MainWindow : Window
 
     #endregion
 
+    private MessageBoxResult ShowThemedDialog(string message, string title,
+        MessageBoxButton buttons, MessageBoxImage image,
+        MessageBoxDefaultButton defaultButton = MessageBoxDefaultButton.Button1) =>
+        AppDialogWindow.Show(this, message, title, buttons, image, defaultButton);
+
     private void SetStatus(string text)
     {
         if (FooterStatusText != null) FooterStatusText.Text = text;
     }
-    private static void ShowInfo(string message) => MessageBox.Show(message, "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Information);
+
+    private void NotificationsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var open = NotificationCenterPanel.Visibility != Visibility.Visible;
+        NotificationCenterPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (!open) return;
+
+        foreach (var item in _notificationHistory) item.IsRead = true;
+        _unreadNotificationCount = 0;
+        UpdateNotificationCenter();
+        PersistNotificationHistory();
+        NotificationHistoryScrollViewer.ScrollToTop();
+    }
+
+    private void CloseNotificationCenterButton_Click(object sender, RoutedEventArgs e) =>
+        NotificationCenterPanel.Visibility = Visibility.Collapsed;
+
+    private void ClearNotificationsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _notificationHistory.Clear();
+        _unreadNotificationCount = 0;
+        UpdateNotificationCenter();
+        _notificationSaveTimer.Stop();
+        PersistNotificationHistory();
+    }
+
+    private void LoadNotificationHistory()
+    {
+        foreach (var item in _notificationHistoryService.Load()) _notificationHistory.Add(item);
+        _unreadNotificationCount = _notificationHistory.Count(item => !item.IsRead);
+        UpdateNotificationCenter();
+    }
+
+    private void AddNotification(string title, string message, NotificationKind kind)
+    {
+        var alreadyOpen = NotificationCenterPanel.Visibility == Visibility.Visible;
+        var item = new AppNotificationRecord
+        {
+            Timestamp = DateTimeOffset.Now,
+            Title = title,
+            Message = message,
+            Kind = kind,
+            IsRead = alreadyOpen
+        };
+        _notificationHistory.Insert(0, item);
+        while (_notificationHistory.Count > 60)
+        {
+            if (!_notificationHistory[^1].IsRead) _unreadNotificationCount = Math.Max(0, _unreadNotificationCount - 1);
+            _notificationHistory.RemoveAt(_notificationHistory.Count - 1);
+        }
+        if (!item.IsRead) _unreadNotificationCount++;
+        UpdateNotificationCenter();
+        _notificationSaveTimer.Stop();
+        _notificationSaveTimer.Start();
+    }
+
+    private void UpdateNotificationCenter()
+    {
+        if (NotificationBadge is null) return;
+        NotificationCenterCountText.Text = _notificationHistory.Count == 1
+            ? "1 kayıt saklandı"
+            : $"{_notificationHistory.Count:N0} kayıt saklandı";
+        NotificationEmptyText.Visibility = _notificationHistory.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NotificationHistoryScrollViewer.Visibility = _notificationHistory.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        NotificationBadge.Visibility = _unreadNotificationCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NotificationBadgeText.Text = _unreadNotificationCount > 9 ? "9+" : _unreadNotificationCount.ToString();
+        NotificationsButton.ToolTip = _unreadNotificationCount > 0
+            ? $"Bildirim geçmişi • {_unreadNotificationCount} okunmamış"
+            : "Bildirim geçmişi";
+    }
+
+    private void PersistNotificationHistory()
+    {
+        try { _notificationHistoryService.Save(_notificationHistory); }
+        catch { }
+    }
+
+    private void ShowInfo(string message) => ShowToast("Bilgi", message, ToastKind.Info);
+
+    private void ShowToast(string title, string message, ToastKind kind = ToastKind.Info)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => ShowToast(title, message, kind)));
+            return;
+        }
+
+        AddNotification(title, message, kind switch
+        {
+            ToastKind.Success => NotificationKind.Success,
+            ToastKind.Warning => NotificationKind.Warning,
+            ToastKind.Error => NotificationKind.Error,
+            _ => NotificationKind.Info
+        });
+
+        if (!IsVisible)
+        {
+            var trayIcon = kind switch
+            {
+                ToastKind.Warning => Forms.ToolTipIcon.Warning,
+                ToastKind.Error => Forms.ToolTipIcon.Error,
+                _ => Forms.ToolTipIcon.Info
+            };
+            ShowTrayNotification(title, message, trayIcon, recordHistory: false);
+            return;
+        }
+
+        PlayNotificationSound();
+
+        var palette = kind switch
+        {
+            ToastKind.Success => (Glyph: "\uE73E", Accent: System.Windows.Media.Color.FromRgb(63, 208, 143), Surface: System.Windows.Media.Color.FromRgb(20, 37, 29), Border: System.Windows.Media.Color.FromRgb(43, 93, 68)),
+            ToastKind.Warning => (Glyph: "\uE7BA", Accent: System.Windows.Media.Color.FromRgb(243, 176, 90), Surface: System.Windows.Media.Color.FromRgb(42, 33, 22), Border: System.Windows.Media.Color.FromRgb(103, 75, 42)),
+            ToastKind.Error => (Glyph: "\uEA39", Accent: System.Windows.Media.Color.FromRgb(238, 93, 117), Surface: System.Windows.Media.Color.FromRgb(45, 23, 32), Border: System.Windows.Media.Color.FromRgb(105, 49, 70)),
+            _ => (Glyph: "\uE946", Accent: System.Windows.Media.Color.FromRgb(77, 208, 225), Surface: System.Windows.Media.Color.FromRgb(18, 33, 41), Border: System.Windows.Media.Color.FromRgb(40, 80, 91))
+        };
+
+        ToastTitleText.Text = title;
+        ToastMessageText.Text = message;
+        ToastIconText.Text = palette.Glyph;
+        ToastIconText.Foreground = new SolidColorBrush(palette.Accent);
+        ToastIconSurface.Background = new SolidColorBrush(palette.Surface);
+        ToastIconSurface.BorderBrush = new SolidColorBrush(palette.Border);
+        ToastNotification.BorderBrush = new SolidColorBrush(palette.Border);
+        ToastAccentLine.Background = new SolidColorBrush(palette.Accent);
+
+        _toastTimer.Stop();
+        _toastTimer.Interval = TimeSpan.FromSeconds(message.Length > 160 ? 10 : message.Length > 90 ? 8 : 6);
+        ToastNotification.BeginAnimation(UIElement.OpacityProperty, null);
+        var slide = (TranslateTransform)ToastNotification.RenderTransform;
+        slide.BeginAnimation(TranslateTransform.YProperty, null);
+        ToastNotification.Visibility = Visibility.Visible;
+        ToastNotification.IsHitTestVisible = true;
+        ToastNotification.Opacity = 1;
+        slide.Y = 0;
+
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            };
+            fadeIn.Completed += (_, _) => ToastNotification.BeginAnimation(UIElement.OpacityProperty, null);
+            ToastNotification.BeginAnimation(UIElement.OpacityProperty, fadeIn, HandoffBehavior.SnapshotAndReplace);
+
+            var slideIn = new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(200))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            };
+            slideIn.Completed += (_, _) => slide.BeginAnimation(TranslateTransform.YProperty, null);
+            slide.BeginAnimation(TranslateTransform.YProperty, slideIn, HandoffBehavior.SnapshotAndReplace);
+        }
+
+        _toastTimer.Start();
+    }
+
+    private static System.Media.SoundPlayer? CreateNotificationSoundPlayer()
+    {
+        try
+        {
+            var resource = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/notification.wav"));
+            if (resource is null) return null;
+            var player = new System.Media.SoundPlayer(resource.Stream);
+            player.Load();
+            return player;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void PlayNotificationSound()
+    {
+        if (!_notificationSoundEnabled) return;
+        try { NotificationSoundPlayer.Value?.Play(); }
+        catch { }
+    }
+
+    private void DismissToast()
+    {
+        _toastTimer.Stop();
+        if (ToastNotification.Visibility != Visibility.Visible) return;
+        ToastNotification.IsHitTestVisible = false;
+
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            HideToastImmediately();
+            return;
+        }
+
+        ToastNotification.BeginAnimation(UIElement.OpacityProperty, null);
+        var slide = (TranslateTransform)ToastNotification.RenderTransform;
+        slide.BeginAnimation(TranslateTransform.YProperty, null);
+        var fadeOut = new DoubleAnimation(ToastNotification.Opacity, 0, TimeSpan.FromMilliseconds(140))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
+        };
+        fadeOut.Completed += (_, _) => HideToastImmediately();
+        ToastNotification.BeginAnimation(UIElement.OpacityProperty, fadeOut, HandoffBehavior.SnapshotAndReplace);
+        slide.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(slide.Y, 5, TimeSpan.FromMilliseconds(140))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn }
+            }, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private void HideToastImmediately()
+    {
+        _toastTimer.Stop();
+        ToastNotification.BeginAnimation(UIElement.OpacityProperty, null);
+        ToastNotification.Opacity = 0;
+        ToastNotification.Visibility = Visibility.Collapsed;
+        ToastNotification.IsHitTestVisible = false;
+        if (ToastNotification.RenderTransform is TranslateTransform slide)
+        {
+            slide.BeginAnimation(TranslateTransform.YProperty, null);
+            slide.Y = 0;
+        }
+    }
+
+    private void ToastDismissButton_Click(object sender, RoutedEventArgs e) => DismissToast();
+
     private void ShowError(string message)
     {
         SetStatus("Hata: " + message);
-        MessageBox.Show(message, "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Error);
+        ShowThemedDialog(message, "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 
     private sealed record ModeOption(string Label, PowerMode Value);
     private sealed record DnsOption(string Label, GameDnsMode Value);
+    private enum ToastKind { Success, Info, Warning, Error }
 }

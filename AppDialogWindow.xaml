@@ -1,0 +1,59 @@
+<Window x:Class="W1sleyEdition.AppDialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="W1SLEY Edition" Width="540" MinWidth="460" MaxWidth="620"
+        MinHeight="230" MaxHeight="500" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="#11141B"
+        Foreground="#F4F5F8" PreviewKeyDown="DialogWindow_PreviewKeyDown">
+    <Border x:Name="DialogFrame" Background="#11141B" BorderBrush="#353B49"
+            BorderThickness="1" CornerRadius="15" SnapsToDevicePixels="True">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid x:Name="DialogTitleBar" MinHeight="50" Background="#0D0F15">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="42" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="DialogTitleText" Text="W1SLEY Edition"
+                           FontSize="12" FontWeight="Bold" Foreground="#C5CAD5"
+                           VerticalAlignment="Center" Margin="20,0,0,0" />
+                <Button Grid.Column="1" Style="{StaticResource WindowControlButton}"
+                        Width="42" Height="40" Content="&#xE711;" ToolTip="Kapat"
+                        Click="CloseButton_Click" />
+                <Border Height="1" Background="#272C38" VerticalAlignment="Bottom" />
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="24,24,24,22">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="54" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="DialogIconSurface" Width="44" Height="44" CornerRadius="12"
+                        Background="#2A2116" BorderBrush="#674B2A" BorderThickness="1"
+                        VerticalAlignment="Top">
+                    <TextBlock x:Name="DialogIconText" Text="&#xE7BA;"
+                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                               FontSize="19" Foreground="#F3B05A"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <ScrollViewer Grid.Column="1" MaxHeight="230" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <TextBlock x:Name="DialogMessageText" Text=""
+                               FontSize="13" Foreground="#D8DCE5" TextWrapping="Wrap"
+                               LineHeight="19" VerticalAlignment="Center" />
+                </ScrollViewer>
+            </Grid>
+
+            <Grid Grid.Row="2" Background="#0E1117">
+                <StackPanel x:Name="DialogButtonsPanel" Orientation="Horizontal"
+                            HorizontalAlignment="Right" Margin="18,14,18,16" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -51,7 +51,8 @@ public static class ProcessRunner
 
     public static Task<ProcessResult> RunPowerShellAsync(string script, CancellationToken cancellationToken = default)
     {
-        var bytes = Encoding.Unicode.GetBytes(script);
+        const string utf8OutputSetup = "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false);$OutputEncoding=[Console]::OutputEncoding;";
+        var bytes = Encoding.Unicode.GetBytes(utf8OutputSetup + script);
         var encoded = Convert.ToBase64String(bytes);
         return RunAsync("powershell.exe", $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}", cancellationToken);
     }

@@ -20,6 +20,7 @@ public sealed class UpdateSettings
 {
     public bool AutoCheckOnStartup { get; set; } = true;
     public bool ShowTrayNotification { get; set; } = true;
+    public bool NotificationSoundEnabled { get; set; } = true;
     public string? SkippedVersion { get; set; }
     public DateTimeOffset? LastCheckedAt { get; set; }
 }
@@ -82,7 +83,7 @@ public sealed class AppUpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? "0.3.0" : $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
+            return v is null ? "0.4.2" : $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -91,7 +92,7 @@ public sealed class AppUpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? new Version(0, 3, 0) : new Version(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
+            return v is null ? new Version(0, 4, 2) : new Version(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
         }
     }
 

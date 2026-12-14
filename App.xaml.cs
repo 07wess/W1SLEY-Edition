@@ -1,7 +1,6 @@
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
-using MessageBox = System.Windows.MessageBox;
 
 namespace W1sleyEdition;
 
@@ -47,7 +46,7 @@ public partial class App : System.Windows.Application
         _singleInstanceMutex = new Mutex(true, "W1SLEYEdition.SingleInstance", out var createdNew);
         if (!createdNew)
         {
-            MessageBox.Show("W1SLEY Edition zaten çalışıyor.", "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialogWindow.Show(null, "W1SLEY Edition zaten çalışıyor.", "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -86,7 +85,7 @@ public partial class App : System.Windows.Application
             File.AppendAllText(Path.Combine(AppPaths.LogsDirectory, "ui-errors.log"), $"[{DateTimeOffset.Now:O}] {e.Exception}\r\n\r\n");
         }
         catch { }
-        MessageBox.Show("Arayüz işlemi tamamlanamadı fakat W1SLEY Edition açık tutuldu. Ayrıntı hata günlüğüne yazıldı.", "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Error);
+        AppDialogWindow.Show(null, "Arayüz işlemi tamamlanamadı fakat W1SLEY Edition açık tutuldu. Ayrıntı hata günlüğüne yazıldı.", "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

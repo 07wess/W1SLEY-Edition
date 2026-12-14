@@ -1,0 +1,55 @@
+<Window x:Class="W1sleyEdition.OperationProgressWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="İşlem sürüyor" Width="460" Height="252" MinWidth="420" MaxWidth="500"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="#11141B" Foreground="#F4F5F8"
+        FontFamily="Segoe UI Variable Text, Segoe UI" Closing="ProgressWindow_Closing"
+        PreviewKeyDown="ProgressWindow_PreviewKeyDown">
+    <Border Background="#11141B" BorderBrush="#353B49" BorderThickness="1" CornerRadius="15">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="50" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Border Background="#0D0F15" CornerRadius="15,15,0,0" BorderBrush="#272C38" BorderThickness="0,0,0,1">
+                <Grid Margin="18,0,10,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="38" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="OperationTitleText" Text="İşlem sürüyor" FontSize="12" FontWeight="Bold"
+                               Foreground="#D5D9E2" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="&#xE711;" Style="{StaticResource WindowControlButton}"
+                            Width="38" Height="38" Click="CancelButton_Click" ToolTip="İşlemi iptal et" />
+                </Grid>
+            </Border>
+            <Grid Grid.Row="1" Margin="22,20,22,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="OperationStatusText" Text="İşlem hazırlanıyor…" FontSize="13" FontWeight="SemiBold"
+                           Foreground="#F0F2F7" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" x:Name="OperationDetailText" Text="Bu pencereyi kapatırsan işlem iptal isteği alır."
+                           Foreground="#9298A6" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <ProgressBar Grid.Row="2" x:Name="OperationProgressBar" IsIndeterminate="True" Minimum="0" Maximum="100"
+                             Height="5" Margin="0,18,0,0" />
+            </Grid>
+            <Border Grid.Row="2" Background="#0E1117" CornerRadius="0,0,15,15" Padding="16,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="OperationPercentText" Text="Devam ediyor" Foreground="#9298A6" FontSize="10.5" VerticalAlignment="Center" />
+                    <Button x:Name="CancelOperationButton" Grid.Column="1" Content="İptal et"
+                            Style="{StaticResource SecondaryButton}" Padding="16,7" HorizontalAlignment="Right"
+                            Click="CancelButton_Click" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

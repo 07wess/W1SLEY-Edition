@@ -12,9 +12,9 @@
     <RootNamespace>W1sleyEdition</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\w1sley.ico</ApplicationIcon>
-    <Version>0.3.0</Version>
-    <AssemblyVersion>0.3.0.0</AssemblyVersion>
-    <FileVersion>0.3.0.0</FileVersion>
+    <Version>0.4.2</Version>
+    <AssemblyVersion>0.4.2.0</AssemblyVersion>
+    <FileVersion>0.4.2.0</FileVersion>
     <Authors>W1SLEY Edition contributors</Authors>
     <Description>Windows 11 performans, oyun profili, sistem sağlığı ve geri alma merkezi.</Description>
     <Product>W1SLEY Edition</Product>
@@ -30,5 +30,6 @@
     <Resource Include="Assets\w1sley-logo.png" />
     <Resource Include="Assets\w1sley-logo-256.png" />
     <Resource Include="Assets\w1sley.ico" />
+    <Resource Include="Assets\notification.wav" />
   </ItemGroup>
 </Project>

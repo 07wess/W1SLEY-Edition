@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using MediaColor = System.Windows.Media.Color;
-using WpfMessageBox = System.Windows.MessageBox;
 
 namespace W1sleyEdition;
 
@@ -56,6 +56,32 @@ public partial class SetupWindow : Window
     }
 
     private async void ScanAgainButton_Click(object sender, RoutedEventArgs e) => await RunScanAsync();
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            return;
+        }
+
+        try { DragMove(); }
+        catch (InvalidOperationException) { }
+    }
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void MaximizeButton_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => CancelButton_Click(sender, e);
+    private void ToggleMaximize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        if (SetupMaximizeWindowButton is null) return;
+        SetupMaximizeWindowButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        SetupMaximizeWindowButton.ToolTip = WindowState == WindowState.Maximized ? "Geri yükle" : "Büyüt";
+    }
+
     private void AggressiveSetupButton_Click(object sender, RoutedEventArgs e) => SelectMode(PowerMode.AggressivePerformance);
     private void FullSetupButton_Click(object sender, RoutedEventArgs e) => SelectMode(PowerMode.FullPerformance);
     private void StableSetupButton_Click(object sender, RoutedEventArgs e) => SelectMode(PowerMode.StablePerformance);
@@ -91,7 +117,7 @@ public partial class SetupWindow : Window
         if (!_scanCompleted) return;
         if (PowerModeService.RequiresWarning(_selectedMode))
         {
-            var answer = WpfMessageBox.Show(
+            var answer = AppDialogWindow.Show(this,
                 PowerModeService.Description(_selectedMode) + "\n\nBu mod yine de başlangıç modu olarak uygulansın mı?",
                 "Agresif Performans Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;

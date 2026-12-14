@@ -36,6 +36,17 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version "${{ steps.version.outputs.version }}" -BuildInstaller
 
+      - name: Prepare release notes
+        shell: powershell
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $content = Get-Content -LiteralPath .\CHANGELOG.md -Raw
+          $pattern = "(?ms)^##\s+v$([regex]::Escape($version))(?:\s|$).*?(?=^##\s+v|\z)"
+          $match = [regex]::Match($content, $pattern)
+          if (-not $match.Success) { throw "CHANGELOG.md içinde v$version notları bulunamadı." }
+          $notesPath = Join-Path $PWD 'artifacts\release-notes.md'
+          [System.IO.File]::WriteAllText($notesPath, $match.Value.Trim(), [System.Text.UTF8Encoding]::new($false))
+
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -49,7 +60,7 @@ jobs:
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: artifacts/release-notes.md
           files: |
             artifacts/*.zip
             artifacts/*.txt

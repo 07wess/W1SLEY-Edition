@@ -4,12 +4,19 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="W1SLEY Edition" Width="1380" Height="870" MinWidth="1120" MinHeight="720"
         WindowStartupLocation="CenterScreen" Icon="Assets/w1sley.ico" Loaded="Window_Loaded" Closing="Window_Closing" StateChanged="Window_StateChanged"
-        WindowStyle="None" ResizeMode="CanResize" Background="#08090D" Foreground="#F4F5F8">
+        WindowStyle="None" ResizeMode="CanResize" Background="#090C12" Foreground="#F4F5F8">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Grid Background="{StaticResource BackgroundBrush}">
+    <Grid>
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#10141D" Offset="0" />
+            <GradientStop Color="#090C12" Offset="0.52" />
+            <GradientStop Color="#101018" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
         <Grid.RowDefinitions>
             <RowDefinition Height="40" />
             <RowDefinition Height="*" />
@@ -22,6 +29,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -29,7 +37,7 @@
                     <TextBlock Text="W1SLEY" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
                     <TextBlock Text="  /  EDITION" FontSize="10" Foreground="#7A8090" VerticalAlignment="Center" />
                     <Border Background="#1D1419" BorderBrush="#492331" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="AppVersionText" Text="v0.3.0" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
+                        <TextBlock x:Name="AppVersionText" Text="v0.4.2" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
 
@@ -43,13 +51,41 @@
                     </StackPanel>
                 </Button>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Grid.Column="2" x:Name="NotificationsButton" Style="{StaticResource WindowControlButton}"
+                        Width="42" Height="40" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="NotificationsButton_Click" ToolTip="Bildirim geçmişi">
+                    <Grid Width="42" Height="40">
+                        <TextBlock Text="&#xE7F4;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="NotificationBadge" MinWidth="16" Height="16" CornerRadius="8"
+                                Background="{StaticResource AccentBrightBrush}" BorderBrush="#0B0D12" BorderThickness="1"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0" Visibility="Collapsed">
+                            <TextBlock x:Name="NotificationBadgeText" Text="0" FontSize="8" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0" />
+                        </Border>
+                    </Grid>
+                </Button>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Style="{StaticResource WindowControlButton}" Content="&#xE921;" Click="MinimizeButton_Click" ToolTip="Küçült" />
                     <Button x:Name="MaximizeWindowButton" Style="{StaticResource WindowControlButton}" Content="&#xE922;" Click="MaximizeButton_Click" ToolTip="Büyüt" />
                     <Button Style="{StaticResource CloseWindowButton}" Content="&#xE8BB;" Click="CloseButton_Click" ToolTip="Kapat" />
                 </StackPanel>
             </Grid>
         </Border>
+
+        <!-- Low-contrast crimson ambient light behind the workspace -->
+        <Grid Grid.Row="1" IsHitTestVisible="False" ClipToBounds="True">
+            <Ellipse Width="820" Height="820" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-390,-320,0" Opacity="0.55">
+                <Ellipse.Fill>
+                    <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+                        <GradientStop Color="#22A31F40" Offset="0" />
+                        <GradientStop Color="#10A31F40" Offset="0.42" />
+                        <GradientStop Color="#00A31F40" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+        </Grid>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -72,7 +108,7 @@
                             <ColumnDefinition Width="46" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="42" Height="42" Background="#1D1217" BorderBrush="#522434" BorderThickness="1" CornerRadius="11">
+                            <Border Width="42" Height="42" Background="#211923" BorderBrush="#563144" BorderThickness="1" CornerRadius="13">
                             <Image Source="Assets/w1sley-logo-256.png" Width="32" Height="32" Stretch="Uniform" />
                         </Border>
                         <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
@@ -84,53 +120,53 @@
                     <!-- Scrollable Grouped Navigation -->
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="GENEL &amp; İZLEME" Foreground="#5E6473" FontSize="9" FontWeight="Bold" Margin="10,2,0,5" />
+                            <TextBlock Text="GENEL &amp; İZLEME" Style="{StaticResource NavigationSectionLabel}" Margin="10,2,0,6" />
                             <RadioButton x:Name="DashboardNav" GroupName="MainNavigation" Tag="0" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE80F;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Ana Panel" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE80F;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Ana Panel" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="1" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="RAM ve İşlemler" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="RAM ve İşlemler" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="2" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D2;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Mini Benchmark" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D2;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Mini Benchmark" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
 
-                            <TextBlock Text="OYUN &amp; AĞ" Foreground="#5E6473" FontSize="9" FontWeight="Bold" Margin="10,12,0,5" />
+                            <TextBlock Text="OYUN &amp; AĞ" Style="{StaticResource NavigationSectionLabel}" Margin="10,10,0,6" />
                             <RadioButton GroupName="MainNavigation" Tag="4" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7FC;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Oyun Profilleri" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7FC;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Oyun Profilleri" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="8" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE839;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Ağ &amp; DPI Paneli" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE839;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Ağ &amp; DPI Paneli" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
 
-                            <TextBlock Text="SİSTEM &amp; BAKIM" Foreground="#5E6473" FontSize="9" FontWeight="Bold" Margin="10,12,0,5" />
+                            <TextBlock Text="SİSTEM &amp; BAKIM" Style="{StaticResource NavigationSectionLabel}" />
                             <RadioButton x:Name="WinOptimizeNav" GroupName="MainNavigation" Tag="11" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE770;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Windows Optimize" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE770;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Windows Optimize" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="3" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE768;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Başlangıç" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE768;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Başlangıç" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="6" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74D;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Uygulama Temizleyici" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74D;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Uygulama Temizleyici" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="5" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72E;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Güvenlik ve Sağlık" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72E;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Güvenlik ve Sağlık" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="10" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BA;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Çökme Dedektörü" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BA;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Çökme Dedektörü" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="7" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE81C;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Log ve Geri Al" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE81C;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Log ve Geri Al" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
 
-                            <TextBlock Text="UYGULAMA" Foreground="#5E6473" FontSize="9" FontWeight="Bold" Margin="10,12,0,5" />
+                            <TextBlock Text="UYGULAMA" Style="{StaticResource NavigationSectionLabel}" />
                             <RadioButton GroupName="MainNavigation" Tag="9" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE765;" FontSize="15" Width="28" VerticalAlignment="Center" /><TextBlock Text="Kısayol Ayarları" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE765;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Kısayol Ayarları" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="UpdatesNav" GroupName="MainNavigation" Tag="12" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
                                 <Grid Width="192">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE895;" FontSize="15" Width="28" VerticalAlignment="Center" />
+                                        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE895;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" />
                                         <TextBlock Text="Güncelleme Merkezi" VerticalAlignment="Center" />
                                     </StackPanel>
                                     <Border x:Name="SidebarUpdateBadge" Background="{StaticResource AccentBrightBrush}" CornerRadius="7" Padding="6,1.5" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
@@ -153,7 +189,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="Güvenli yapılandırma" FontSize="11.5" FontWeight="SemiBold" />
-                                <TextBlock x:Name="SidebarVersionText" Text="v0.3.0 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
+                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.2 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -161,7 +197,7 @@
             </Border>
 
             <!-- Main Content Area -->
-            <Grid Grid.Column="1" Margin="28,20,28,12">
+            <Grid Grid.Column="1" Margin="30,18,30,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -176,8 +212,10 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="PageTitleText" Text="Ana Panel" FontSize="25" FontWeight="Bold" />
-                        <TextBlock x:Name="PageSubtitleText" Text="Sistem performansını anlık izle ve güvenle yönet." Foreground="{StaticResource MutedBrush}" FontSize="12.5" Margin="0,3,0,0" />
+                        <TextBlock x:Name="PageEyebrowText" Text="W1SLEY  /  PERFORMANS MERKEZİ" Foreground="{StaticResource AccentSoftBrush}"
+                                   FontSize="9" FontWeight="Bold" Margin="1,0,0,2" />
+                        <TextBlock x:Name="PageTitleText" Text="Ana Panel" FontSize="26" FontWeight="Bold" />
+                        <TextBlock x:Name="PageSubtitleText" Text="Sistem performansını anlık izle ve güvenle yönet." Foreground="#A7B0BF" FontSize="12.5" Margin="0,3,0,0" />
                     </StackPanel>
                     <Border Grid.Column="1" Background="#11151D" BorderBrush="#262B38" BorderThickness="1" CornerRadius="18" Padding="14,8" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
@@ -770,42 +808,179 @@
 
                     <!-- Tab 3: Başlangıç -->
                     <TabItem Header="Başlangıç">
-                        <Grid Margin="0,4,0,4">
-                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+                        <Grid Margin="0,8,0,6">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="20"
+                                    Background="{StaticResource HeroCrimsonBrush}" BorderBrush="#483044">
                                 <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="62" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <Border Width="50" Height="50" CornerRadius="14" Background="#14241D" BorderBrush="#275440" BorderThickness="1" VerticalAlignment="Top">
-                                        <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22" Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="70" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="56" Height="56" CornerRadius="16" Background="#192B28" BorderBrush="#376455" BorderThickness="1" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="23"
+                                                   Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="OTURUM AÇILIŞ KONTROLÜ" Style="{StaticResource KickerText}" />
-                                        <TextBlock Text="Başlangıç Yöneticisi" FontSize="21" FontWeight="SemiBold" Margin="0,3,0,0" />
-                                        <TextBlock Text="Kullanıcı girdileri yedeklenerek yönetilir; Windows ve donanım girdileri korunur." Foreground="{StaticResource MutedBrush}" Margin="0,2,20,0" />
-                                        <TextBlock x:Name="StartupSelectionText" Text="Bir öğe seçerek başlangıç durumunu değiştirebilirsin." Foreground="#7F8596" FontSize="11" Margin="0,4,0,0" />
+                                        <TextBlock Text="OTURUM AÇILIŞ KONTROLÜ" Style="{StaticResource KickerText}" Foreground="#8DDAB6" />
+                                        <TextBlock Text="Başlangıç Yöneticisi" FontSize="21" FontWeight="Bold" Margin="0,3,0,0" />
+                                        <TextBlock Text="Kullanıcı girdilerini güvenle yönet; Windows ve donanım girdileri koruma altında kalır."
+                                                   Foreground="#C1C9D5" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,18,0" />
+                                        <TextBlock x:Name="StartupSelectionText" Text="Bir girdiyi seçerek durumunu inceleyebilir ve yönetebilirsin."
+                                                   Foreground="#D5AFC0" FontSize="10.5" Margin="0,6,0,0" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Button Style="{StaticResource SecondaryButton}" Content="Yenile" Click="RefreshStartupButton_Click" Margin="0,0,8,0" />
-                                        <Button Content="Seçili Öğeyi Aç / Kapat" Click="ToggleStartupButton_Click" />
+                                        <Button x:Name="StartupToggleButton" Content="Seçili girdiyi yönet" IsEnabled="False"
+                                                Click="ToggleStartupButton_Click" Padding="15,10" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
 
-                            <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,12">
-                                <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,6,0"><Grid><StackPanel><TextBlock Text="TOPLAM GİRDİ" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupTotalText" Text="—" FontSize="23" FontWeight="Bold" Margin="0,5,0,0" /></StackPanel><TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#626875" FontSize="18" HorizontalAlignment="Right" VerticalAlignment="Top" /></Grid></Border>
-                                <Border Style="{StaticResource InsetCardStyle}" Margin="6,0"><Grid><StackPanel><TextBlock Text="ETKİN" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupEnabledText" Text="—" FontSize="23" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}" Margin="0,5,0,0" /></StackPanel><TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#39785D" FontSize="18" HorizontalAlignment="Right" VerticalAlignment="Top" /></Grid></Border>
-                                <Border Style="{StaticResource InsetCardStyle}" Margin="6,0"><Grid><StackPanel><TextBlock Text="DEVRE DIŞI" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupDisabledText" Text="—" FontSize="23" FontWeight="Bold" Foreground="#DF8A9F" Margin="0,5,0,0" /></StackPanel><TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#814257" FontSize="18" HorizontalAlignment="Right" VerticalAlignment="Top" /></Grid></Border>
-                                <Border Style="{StaticResource InsetCardStyle}" Margin="6,0,0,0"><Grid><StackPanel><TextBlock Text="YÖNETİLEBİLİR" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupManageableText" Text="—" FontSize="23" FontWeight="Bold" Margin="0,5,0,0" /></StackPanel><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#626875" FontSize="18" HorizontalAlignment="Right" VerticalAlignment="Top" /></Grid></Border>
+                            <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,14">
+                                <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,6,0" Padding="14,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="#202633" BorderBrush="#364050" BorderThickness="1" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#B9C3D3" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="TOPLAM GİRDİ" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupTotalText" Text="—" FontSize="22" FontWeight="Bold" Margin="0,3,0,0" /></StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource InsetCardStyle}" Margin="6,0" Padding="14,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="#14271F" BorderBrush="#2B5C45" BorderThickness="1" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource SuccessBrush}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="ETKİN" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupEnabledText" Text="—" FontSize="22" FontWeight="Bold" Foreground="{StaticResource SuccessBrush}" Margin="0,3,0,0" /></StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource InsetCardStyle}" Margin="6,0" Padding="14,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="#291B23" BorderBrush="#5B3544" BorderThickness="1" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#E58AA2" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="DEVRE DIŞI" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupDisabledText" Text="—" FontSize="22" FontWeight="Bold" Foreground="#DF8A9F" Margin="0,3,0,0" /></StackPanel>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource InsetCardStyle}" Margin="6,0,0,0" Padding="14,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="#281D29" BorderBrush="#4D3955" BorderThickness="1" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#C2A4D2" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="YÖNETİLEBİLİR" Style="{StaticResource KickerText}" /><TextBlock x:Name="StartupManageableText" Text="—" FontSize="22" FontWeight="Bold" Margin="0,3,0,0" /></StackPanel>
+                                    </Grid>
+                                </Border>
                             </UniformGrid>
 
-                            <DataGrid Grid.Row="2" x:Name="StartupGrid" IsReadOnly="True" RowHeight="50" SelectionChanged="StartupGrid_SelectionChanged">
-                                <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="DURUM" Width="105" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><Border x:Name="StartupBadge" Background="#14241D" BorderBrush="#265440" BorderThickness="1" CornerRadius="8" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center"><StackPanel Orientation="Horizontal"><Ellipse x:Name="StartupDot" Width="6" Height="6" Fill="{StaticResource SuccessBrush}" Margin="0,0,7,0" /><TextBlock x:Name="StartupState" Text="Etkin" Foreground="{StaticResource SuccessBrush}" FontSize="10" FontWeight="SemiBold" /></StackPanel></Border><DataTemplate.Triggers><DataTrigger Binding="{Binding IsEnabled}" Value="False"><Setter TargetName="StartupBadge" Property="Background" Value="#26181E" /><Setter TargetName="StartupBadge" Property="BorderBrush" Value="#56303D" /><Setter TargetName="StartupDot" Property="Fill" Value="#C96A82" /><Setter TargetName="StartupState" Property="Text" Value="Kapalı" /><Setter TargetName="StartupState" Property="Foreground" Value="#D98A9E" /></DataTrigger></DataTemplate.Triggers></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="UYGULAMA" Width="230" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="34" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions><Border Width="26" Height="26" CornerRadius="7" Background="#1D212B"><TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#9AA0AE" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" /></Border><StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /><TextBlock Text="{Binding Location, Mode=OneWay}" Foreground="#727887" FontSize="10" Margin="0,2,0,0" /></StackPanel></Grid></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="BAŞLATMA KOMUTU" Width="*" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Command, Mode=OneWay}" Foreground="#B5B9C5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Command}" VerticalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="ERİŞİM" Width="130" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><Border x:Name="AccessBadge" Background="#1C2029" BorderBrush="#343A48" BorderThickness="1" CornerRadius="8" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock x:Name="AccessText" Text="Sistem korumalı" Foreground="#9CA2B0" FontSize="10" /></Border><DataTemplate.Triggers><DataTrigger Binding="{Binding CanToggle}" Value="True"><Setter TargetName="AccessBadge" Property="Background" Value="#251620" /><Setter TargetName="AccessBadge" Property="BorderBrush" Value="#5C2D43" /><Setter TargetName="AccessText" Property="Text" Value="Yönetilebilir" /><Setter TargetName="AccessText" Property="Foreground" Value="#E68FA5" /></DataTrigger></DataTemplate.Triggers></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
+                            <Grid Grid.Row="2">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                <Border Style="{StaticResource InsetCardStyle}" Padding="13,11" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="250" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="BAŞLANGIÇ GİRDİLERİ" Style="{StaticResource KickerText}" />
+                                            <TextBlock Text="Uygulama, kaynak ve açılış komutunu incele" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <TextBox Grid.Column="1" x:Name="StartupSearchBox" Height="36" Tag="Uygulama, komut veya konumda ara"
+                                                 TextChanged="StartupSearchBox_TextChanged" VerticalContentAlignment="Center" Margin="12,0,10,0" />
+                                        <CheckBox Grid.Column="2" x:Name="StartupManageableFilterCheckBox" Content="Yönetilebilir"
+                                                  Checked="StartupManageableFilter_Changed" Unchecked="StartupManageableFilter_Changed"
+                                                  VerticalAlignment="Center" Margin="4,0,12,0" />
+                                        <TextBlock Grid.Column="3" x:Name="StartupVisibleCountText" Text="— kayıt" Foreground="{StaticResource MutedBrush}"
+                                                   FontSize="10" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+
+                                <Border Grid.Row="1" Background="#10151E" BorderBrush="#2A3442" BorderThickness="1"
+                                        CornerRadius="15" Padding="5">
+                                    <Grid>
+                                        <DataGrid x:Name="StartupGrid" IsReadOnly="True" RowHeight="62" ColumnHeaderHeight="42"
+                                                  BorderThickness="0" Background="Transparent" AlternationCount="2"
+                                                  SelectionUnit="FullRow" SelectionChanged="StartupGrid_SelectionChanged"
+                                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                            <DataGrid.Columns>
+                                                <DataGridTemplateColumn Header="UYGULAMA / KAYNAK" Width="205" IsReadOnly="True">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                                <Border Width="34" Height="34" CornerRadius="10" Background="#1A202B" BorderBrush="#303A4A" BorderThickness="1" VerticalAlignment="Center">
+                                                                    <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14" Foreground="#B6C0D0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Border>
+                                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Name, Mode=OneWay}" FontWeight="Bold" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Text="{Binding Location, Mode=OneWay}" Foreground="#8993A3" FontSize="9.5" Margin="0,3,0,0" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTemplateColumn Header="BAŞLATMA KOMUTU" Width="*" IsReadOnly="True">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Command, Mode=OneWay}" Foreground="#B8C2D0" FontSize="10.5"
+                                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="32"
+                                                                       ToolTip="{Binding Command}" VerticalAlignment="Center" />
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTemplateColumn Header="DURUM" Width="112" IsReadOnly="True">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Border x:Name="StartupBadge" Background="#14271F" BorderBrush="#2B5C45" BorderThickness="1" CornerRadius="9" Padding="9,4" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal"><Ellipse x:Name="StartupDot" Width="6" Height="6" Fill="{StaticResource SuccessBrush}" Margin="0,0,7,0" /><TextBlock x:Name="StartupState" Text="Etkin" Foreground="{StaticResource SuccessBrush}" FontSize="9.5" FontWeight="SemiBold" /></StackPanel>
+                                                            </Border>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                                                    <Setter TargetName="StartupBadge" Property="Background" Value="#291B23" />
+                                                                    <Setter TargetName="StartupBadge" Property="BorderBrush" Value="#5B3544" />
+                                                                    <Setter TargetName="StartupDot" Property="Fill" Value="#C96A82" />
+                                                                    <Setter TargetName="StartupState" Property="Text" Value="Kapalı" />
+                                                                    <Setter TargetName="StartupState" Property="Foreground" Value="#D98A9E" />
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTemplateColumn Header="ERİŞİM" Width="128" IsReadOnly="True">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <Border x:Name="AccessBadge" Background="#1A202A" BorderBrush="#344052" BorderThickness="1" CornerRadius="9" Padding="9,4" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                                <TextBlock x:Name="AccessText" Text="Windows korumalı" Foreground="#AAB3C2" FontSize="9.5" />
+                                                            </Border>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding CanToggle}" Value="True">
+                                                                    <Setter TargetName="AccessBadge" Property="Background" Value="#251A25" />
+                                                                    <Setter TargetName="AccessBadge" Property="BorderBrush" Value="#59405C" />
+                                                                    <Setter TargetName="AccessText" Property="Text" Value="Kullanıcı girdisi" />
+                                                                    <Setter TargetName="AccessText" Property="Foreground" Value="#D5A5D9" />
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <StackPanel x:Name="StartupEmptyStatePanel" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                                            <Border Width="48" Height="48" CornerRadius="14" Background="#1B202A" BorderBrush="#303A4A" BorderThickness="1" HorizontalAlignment="Center">
+                                                <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="19" Foreground="#8D98A9" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <TextBlock Text="Eşleşen başlangıç girdisi yok" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
+                                            <TextBlock Text="Arama metnini değiştir veya filtreyi temizle." Foreground="{StaticResource MutedBrush}" FontSize="10.5" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </Grid>
                     </TabItem>
 
@@ -1304,16 +1479,75 @@
                                 <Border Style="{StaticResource InsetCardStyle}" Margin="6,0,0,0"><StackPanel><TextBlock Text="SON OLAY" Style="{StaticResource KickerText}" /><TextBlock x:Name="CrashLastText" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,0" /></StackPanel></Border>
                             </UniformGrid>
 
-                            <DataGrid Grid.Row="2" x:Name="CrashEventsGrid" IsReadOnly="True" RowHeight="54">
-                                <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="ZAMAN" Width="160" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><Border Background="#1A1D26" BorderBrush="#2E3342" BorderThickness="1" CornerRadius="8" Padding="9,4" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding TimeLabel, Mode=OneWay}" Foreground="#D9DCE5" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" /></Border></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="SEVİYE" Width="90"><DataGridTemplateColumn.CellTemplate><DataTemplate><Border x:Name="CrashSeverityBadge" Background="#2F1F18" BorderBrush="#725037" BorderThickness="1" CornerRadius="8" Padding="8,3" HorizontalAlignment="Left"><TextBlock x:Name="CrashSeverityText" Text="{Binding Severity}" Foreground="{StaticResource WarningBrush}" FontSize="10" FontWeight="SemiBold" /></Border><DataTemplate.Triggers><DataTrigger Binding="{Binding Severity}" Value="Kritik"><Setter TargetName="CrashSeverityBadge" Property="Background" Value="#30171F" /><Setter TargetName="CrashSeverityBadge" Property="BorderBrush" Value="#783249" /><Setter TargetName="CrashSeverityText" Property="Foreground" Value="#F0809E" /></DataTrigger></DataTemplate.Triggers></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="TÜR" Binding="{Binding Category}" Width="105" />
-                                    <DataGridTextColumn Header="OLAY" Binding="{Binding EventLabel}" Width="205" />
-                                    <DataGridTextColumn Header="GÜÇ MODU" Binding="{Binding PowerMode}" Width="185" />
-                                    <DataGridTemplateColumn Header="AYRINTI" Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" /><TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" Margin="0,2,0,0" /></StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
+                            <Border Grid.Row="2" Background="#10151E" BorderBrush="#2A3442" BorderThickness="1" CornerRadius="15" Padding="5">
+                                <DataGrid x:Name="CrashEventsGrid" IsReadOnly="True" RowHeight="64" ColumnHeaderHeight="42"
+                                          BorderThickness="0" Background="Transparent" AlternationCount="2"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Header="ZAMAN" Width="148" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#1A202A" BorderBrush="#303A4A" BorderThickness="1" CornerRadius="8" Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding TimeLabel, Mode=OneWay}" Foreground="#D9E0EA" FontSize="10" FontWeight="SemiBold" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="SEVİYE" Width="90" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="CrashSeverityBadge" Background="#2F2418" BorderBrush="#725A37" BorderThickness="1" CornerRadius="8" Padding="8,4" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="CrashSeverityText" Text="{Binding Severity}" Foreground="{StaticResource WarningBrush}" FontSize="9.5" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Severity}" Value="Kritik">
+                                                            <Setter TargetName="CrashSeverityBadge" Property="Background" Value="#30171F" />
+                                                            <Setter TargetName="CrashSeverityBadge" Property="BorderBrush" Value="#783249" />
+                                                            <Setter TargetName="CrashSeverityText" Property="Foreground" Value="#F0809E" />
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="TÜR" Width="94" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="#C7CFDB" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding Category}" ClipToBounds="True" VerticalAlignment="Center" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="OLAY" Width="170" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding EventLabel}" FontSize="10" Foreground="#AEB9C9" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding EventLabel}" ClipToBounds="True" VerticalAlignment="Center" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="GÜÇ MODU" Width="148" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding PowerMode}" FontSize="10" Foreground="#C7CFDB" TextTrimming="CharacterEllipsis"
+                                                               ToolTip="{Binding PowerMode}" ClipToBounds="True" VerticalAlignment="Center" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="AYRINTI" Width="*" IsReadOnly="True">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel VerticalAlignment="Center" ClipToBounds="True">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="10.5" TextTrimming="CharacterEllipsis"
+                                                                   ToolTip="{Binding Title}" ClipToBounds="True" />
+                                                        <TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" FontSize="9.5"
+                                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" ClipToBounds="True" Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Border>
                         </Grid>
                     </TabItem>
 
@@ -1500,7 +1734,7 @@
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Text="MEVCUT SÜRÜM" Style="{StaticResource KickerText}" />
-                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.3.0" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
+                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.2" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="6,0">
@@ -1579,6 +1813,9 @@
                                             <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,0,12">
                                                 <CheckBox x:Name="TrayUpdateNotifyToggle" Style="{StaticResource ToggleSwitchStyle}" Content="Sistem tepsisinde bildirim göster" IsChecked="True" Checked="UpdateSettingsToggle_Changed" Unchecked="UpdateSettingsToggle_Changed" />
                                             </Border>
+                                            <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,0,12">
+                                                <CheckBox x:Name="NotificationSoundToggle" Style="{StaticResource ToggleSwitchStyle}" Content="Bildirimlerde kısa ses çal" IsChecked="True" Checked="UpdateSettingsToggle_Changed" Unchecked="UpdateSettingsToggle_Changed" />
+                                            </Border>
 
                                             <TextBlock Text="Tüm paketler github.com/07wess/W1SLEY-Edition üzerinden indirilir ve kurulum öncesi SHA-256 özeti ile doğrulanır." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,2,0,12" />
 
@@ -1604,5 +1841,131 @@
                 </Grid>
             </Grid>
         </Grid>
+
+        <!-- In-app toast for non-blocking operation results -->
+        <Border x:Name="ToastNotification" Grid.Row="1" Width="400" Padding="14"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,46"
+                Background="{StaticResource CardSurfaceBrush}" BorderBrush="#2B5D44" BorderThickness="1"
+                CornerRadius="14" Visibility="Collapsed" Opacity="0" IsHitTestVisible="False" Panel.ZIndex="100">
+            <Border.RenderTransform>
+                <TranslateTransform />
+            </Border.RenderTransform>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="2" />
+                </Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="42" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="28" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="ToastIconSurface" Width="36" Height="36" CornerRadius="10"
+                            Background="#14251D" BorderBrush="#28543D" BorderThickness="1" VerticalAlignment="Top">
+                        <TextBlock x:Name="ToastIconText" Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                   FontSize="15" Foreground="{StaticResource SuccessBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="8,0,10,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="ToastTitleText" Text="İşlem tamamlandı" FontSize="12.5" FontWeight="Bold"
+                                   Foreground="#F2F4F8" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ToastMessageText" Text="İşlem özeti burada görüntülenir."
+                                   Foreground="#B9C0CD" FontSize="11.5" LineHeight="17"
+                                   TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="2" x:Name="ToastDismissButton" Style="{StaticResource WindowControlButton}"
+                            Width="28" Height="28" Content="&#xE711;" ToolTip="Bildirimi kapat"
+                            Click="ToastDismissButton_Click" VerticalAlignment="Top" />
+                </Grid>
+                <Border x:Name="ToastAccentLine" Grid.Row="1" Height="2" CornerRadius="1"
+                        Background="{StaticResource SuccessBrush}" Margin="50,12,30,0" />
+            </Grid>
+        </Border>
+
+        <!-- Compact history is rendered only when opened to keep idle UI work low. -->
+        <Border x:Name="NotificationCenterPanel" Grid.Row="1" Width="390" Height="500"
+                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,24,0" Padding="0"
+                Background="#12151D" BorderBrush="#343A49" BorderThickness="1" CornerRadius="16"
+                Visibility="Collapsed" Panel.ZIndex="110">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Padding="18,15" Background="#10131A" CornerRadius="16,16,0,0" BorderBrush="#252A36" BorderThickness="0,0,0,1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="BİLDİRİM MERKEZİ" Foreground="{StaticResource AccentSoftBrush}" FontSize="9.5" FontWeight="Bold" />
+                            <TextBlock x:Name="NotificationCenterCountText" Text="Geçmiş" FontSize="19" FontWeight="Bold" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="Temizle" Style="{StaticResource CompactButton}" Click="ClearNotificationsButton_Click" Margin="0,0,7,0" />
+                            <Button Content="&#xE711;" Style="{StaticResource WindowControlButton}" Width="32" Height="32"
+                                    Click="CloseNotificationCenterButton_Click" ToolTip="Kapat" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Row="1" Margin="12">
+                    <TextBlock x:Name="NotificationEmptyText" Text="Henüz bildirim yok. İşlem sonuçları burada saklanır."
+                               Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="26" Visibility="Collapsed" />
+                    <ScrollViewer x:Name="NotificationHistoryScrollViewer" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="NotificationHistoryList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#171B24" BorderBrush="#292F3C" BorderThickness="1"
+                                            CornerRadius="11" Padding="11" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="3" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="{Binding AccentBrush}" CornerRadius="2" Margin="0,2,0,2" />
+                                            <Grid Grid.Column="1" Margin="10,0,0,0">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Ellipse Width="6" Height="6" Fill="{Binding AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsRead}" Value="False">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                        <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding TimeLabel}" Foreground="{StaticResource MutedBrush}"
+                                                               FontSize="9.5" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                                </Grid>
+                                                <TextBlock Grid.Row="1" Text="{Binding Message}" Foreground="#B9C0CD" FontSize="10.5"
+                                                           LineHeight="15" TextWrapping="Wrap" Margin="0,5,0,0" />
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Border>
     </Grid>
 </Window>
