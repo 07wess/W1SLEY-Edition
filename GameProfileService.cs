@@ -18,9 +18,14 @@ public sealed class GameProfileService(
     private readonly Dictionary<ProcessIdentity, ProcessPriorityClass> _originalPriorities = [];
     private readonly Dictionary<string, GameProfile> _activePriorityProfiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _activePriorityNetworkPolicies = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _manualPresetIds = new(StringComparer.OrdinalIgnoreCase);
     private ActiveSession? _active;
 
     public bool IsActive => _active is not null || _activePriorityProfiles.Count > 0;
+    public bool HasActivePreset => _manualPresetIds.Count > 0;
+    public string ActivePresetName => _manualPresetIds
+        .Select(id => _activePriorityProfiles.GetValueOrDefault(id)?.Name)
+        .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? "";
     public string ActiveProfileName => _active?.Profile.Name
         ?? string.Join(", ", _activePriorityProfiles.Values.Select(profile => profile.Name));
     public event EventHandler<GameSessionChangedEventArgs>? SessionChanged;
@@ -126,6 +131,7 @@ public sealed class GameProfileService(
             await EndSessionInternalAsync();
             var stoppedProfiles = _activePriorityProfiles.Values.ToList();
             _activePriorityProfiles.Clear();
+            _manualPresetIds.Clear();
             foreach (var sessionId in _activePriorityNetworkPolicies.Values.ToList())
                 await _network.RemoveBackgroundUploadLimitAsync(sessionId);
             _activePriorityNetworkPolicies.Clear();
@@ -135,6 +141,81 @@ public sealed class GameProfileService(
                 SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(false, profile.Name,
                     profile.ProfileTypeLabel, $"{profile.Name} profili durduruldu; değiştirilen işlem öncelikleri geri yüklendi."));
             }
+        }
+        finally { _sessionGate.Release(); }
+    }
+
+    public async Task<string> ApplyPresetAsync(GameProfile profile)
+    {
+        await _sessionGate.WaitAsync();
+        try
+        {
+            if (_active is not null)
+                throw new InvalidOperationException($"Önce aktif '{_active.Profile.Name}' oturumunun bitmesini bekle.");
+            if (!profile.UsePriorityPolicy ||
+                !ParseProcessNames(profile.PriorityProcesses).Any() && !ParseProcessNames(profile.BackgroundProcesses).Any())
+                throw new InvalidOperationException("Hazır modda dengelenecek bir uygulama bulunamadı.");
+
+            var replacedPresets = _manualPresetIds
+                .Select(id => _activePriorityProfiles.GetValueOrDefault(id))
+                .Where(existing => existing is not null)
+                .Cast<GameProfile>()
+                .ToList();
+            foreach (var id in _manualPresetIds) _activePriorityProfiles.Remove(id);
+            _manualPresetIds.Clear();
+
+            _activePriorityProfiles[profile.Id] = profile;
+            _manualPresetIds.Add(profile.Id);
+            ReconcileManagedPriorities();
+
+            foreach (var replaced in replacedPresets)
+                SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(false, replaced.Name,
+                    replaced.ProfileTypeLabel, $"{replaced.Name} modu değiştirildi; yeni hazır mod uygulanıyor."));
+
+            var detail = BuildPriorityPolicyDetail(profile);
+            await _logger.LogAsync(new ActionLogEntry
+            {
+                Action = "Hazır kullanım modu başladı",
+                Detail = $"{profile.Name} ({profile.ProfileTypeLabel}); {detail}",
+                Success = true
+            });
+            SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(true, profile.Name,
+                profile.ProfileTypeLabel, detail));
+            return $"{profile.Name} modu etkin; eşleşen uygulamalar açıkken geçici işlem önceliği uygulanır.";
+        }
+        finally { _sessionGate.Release(); }
+    }
+
+    public async Task<string> StopPresetsAsync()
+    {
+        await _sessionGate.WaitAsync();
+        try
+        {
+            var stoppedPresets = _manualPresetIds
+                .Select(id => _activePriorityProfiles.GetValueOrDefault(id))
+                .Where(profile => profile is not null)
+                .Cast<GameProfile>()
+                .ToList();
+            foreach (var id in _manualPresetIds) _activePriorityProfiles.Remove(id);
+            _manualPresetIds.Clear();
+            ReconcileManagedPriorities();
+
+            foreach (var profile in stoppedPresets)
+            {
+                var detail = $"{profile.Name} modu durduruldu; özgün işlem öncelikleri geri yüklendi.";
+                await _logger.LogAsync(new ActionLogEntry
+                {
+                    Action = "Hazır kullanım modu durduruldu",
+                    Detail = detail,
+                    Success = true
+                });
+                SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(false, profile.Name,
+                    profile.ProfileTypeLabel, detail));
+            }
+
+            return stoppedPresets.Count == 0
+                ? "Etkin bir hazır mod yok."
+                : "Hazır mod durduruldu; özgün işlem öncelikleri geri yüklendi.";
         }
         finally { _sessionGate.Release(); }
     }
@@ -204,6 +285,7 @@ public sealed class GameProfileService(
         var profilesById = profiles.ToDictionary(profile => profile.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var existing in _activePriorityProfiles.Keys.ToList())
         {
+            if (_manualPresetIds.Contains(existing)) continue;
             if (profilesById.TryGetValue(existing, out var latest) && HasRunningTrigger(latest))
             {
                 _activePriorityProfiles[existing] = latest;

@@ -52,8 +52,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProcessItem> _processes = [];
     private readonly ObservableCollection<StartupItem> _startupItems = [];
     private readonly ObservableCollection<GameProfile> _profiles = [];
-    private readonly ObservableCollection<GameProfile> _dashboardGameProfiles = [];
-    private readonly ObservableCollection<GameProfile> _dashboardOtherProfiles = [];
+    private readonly ObservableCollection<GameProfile> _dashboardProfiles = [];
     private readonly ObservableCollection<DiscoveredGame> _discoveredGames = [];
     private readonly ObservableCollection<HealthItem> _healthItems = [];
     private readonly ObservableCollection<AppxItem> _apps = [];
@@ -131,8 +130,7 @@ public partial class MainWindow : Window
         _startupItemsView.Filter = FilterStartup;
         StartupGrid.ItemsSource = _startupItemsView;
         ProfilesGrid.ItemsSource = _profiles;
-        DashboardGameProfilesList.ItemsSource = _dashboardGameProfiles;
-        DashboardOtherProfilesList.ItemsSource = _dashboardOtherProfiles;
+        DashboardProfilesList.ItemsSource = _dashboardProfiles;
         DiscoveredGamesList.ItemsSource = _discoveredGames;
         HealthGrid.ItemsSource = _healthItems;
 
@@ -376,6 +374,7 @@ public partial class MainWindow : Window
 
         SetStatus("Sistem bilgileri yükleniyor…");
         var loadedProfiles = _gameProfiles.Load();
+        RefreshDashboardPresetStatus();
         var repairedIcons = false;
         foreach (var profile in loadedProfiles)
         {
@@ -1397,60 +1396,113 @@ public partial class MainWindow : Window
 
     private void RefreshDashboardGameProfiles()
     {
-        if (DashboardGameProfilesList is null || DashboardGameProfilesEmptyText is null || DashboardGameProfilesScroll is null) return;
-        _dashboardGameProfiles.Clear();
+        if (DashboardProfilesList is null || DashboardProfilesScroll is null || DashboardProfilesRow is null) return;
+        _dashboardProfiles.Clear();
         foreach (var profile in _profiles
-                     .Where(profile => profile.ProfileType == WorkloadProfileType.Game)
-                     .OrderBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase))
-            _dashboardGameProfiles.Add(profile);
-
-        var hasProfiles = _dashboardGameProfiles.Count > 0;
-        DashboardGameProfilesEmptyText.Visibility = hasProfiles ? Visibility.Collapsed : Visibility.Visible;
-        DashboardGameProfilesScroll.Visibility = hasProfiles ? Visibility.Visible : Visibility.Collapsed;
-
-        if (DashboardOtherProfilesList is null || DashboardOtherProfilesEmptyText is null || DashboardOtherProfilesScroll is null) return;
-        _dashboardOtherProfiles.Clear();
-        foreach (var profile in _profiles
-                     .Where(profile => profile.ProfileType != WorkloadProfileType.Game)
                      .OrderBy(profile => profile.ProfileType)
                      .ThenBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase))
-            _dashboardOtherProfiles.Add(profile);
+            _dashboardProfiles.Add(profile);
 
-        var hasOtherProfiles = _dashboardOtherProfiles.Count > 0;
-        DashboardOtherProfilesEmptyText.Visibility = hasOtherProfiles ? Visibility.Collapsed : Visibility.Visible;
-        DashboardOtherProfilesScroll.Visibility = hasOtherProfiles ? Visibility.Visible : Visibility.Collapsed;
+        var hasProfiles = _dashboardProfiles.Count > 0;
+        DashboardProfilesRow.Visibility = hasProfiles ? Visibility.Visible : Visibility.Collapsed;
+        DashboardProfilesScroll.Visibility = hasProfiles ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async void DashboardGameProfile_Click(object sender, RoutedEventArgs e)
+    private async void DashboardProfile_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not GameProfile profile) return;
         await LaunchProfileAsync(profile, minimizeToTray: false);
     }
 
-    private async void DashboardOtherProfile_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is not GameProfile profile) return;
-        await LaunchProfileAsync(profile, minimizeToTray: false);
-    }
-
-    private void DashboardCreateWorkloadProfile_Click(object sender, RoutedEventArgs e)
+    private async void DashboardApplyWorkloadPreset_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement element ||
-            !Enum.TryParse<WorkloadProfileType>(element.Tag?.ToString(), true, out var type) ||
-            type == WorkloadProfileType.Game) return;
+            !Enum.TryParse<WorkloadProfileType>(element.Tag?.ToString(), true, out var type)) return;
 
-        NavigateToTab(4);
-        NewProfileButton_Click(sender, e);
-        ProfileTypeCombo.SelectedValue = type;
-        ProfileNameBox.Text = type switch
+        if (type == WorkloadProfileType.Custom)
         {
-            WorkloadProfileType.Stream => "Yeni Yayın Profili",
-            WorkloadProfileType.Design => "Yeni Tasarım / Render Profili",
-            WorkloadProfileType.Work => "Yeni İş / Toplantı Profili",
-            _ => "Yeni Özel Profil"
+            var customProfile = _profiles
+                .Where(profile => profile.ProfileType == WorkloadProfileType.Custom && profile.Enabled && File.Exists(profile.ExecutablePath))
+                .OrderBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase)
+                .FirstOrDefault();
+            if (customProfile is null)
+            {
+                NavigateToTab(4);
+                var savedCustomProfile = _profiles
+                    .Where(profile => profile.ProfileType == WorkloadProfileType.Custom)
+                    .OrderBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .FirstOrDefault();
+                if (savedCustomProfile is null)
+                    PrepareNewProfile(WorkloadProfileType.Custom, "Özel Profil");
+                else
+                {
+                    ProfilesGrid.SelectedItem = savedCustomProfile;
+                    ProfilesGrid.ScrollIntoView(savedCustomProfile);
+                }
+
+                SetStatus(savedCustomProfile is null
+                    ? "Özel profil oluşturmak için tetikleyici uygulamayı seç"
+                    : "Özel profil ayarları açıldı; uygulama yolunu kontrol edip profili etkinleştir");
+                _ = Dispatcher.BeginInvoke(new Action(() => ProfilePathBox.Focus()), DispatcherPriority.Input);
+                return;
+            }
+
+            if (_gameProfiles.HasActivePreset) await _gameProfiles.StopPresetsAsync();
+            await LaunchProfileAsync(customProfile, minimizeToTray: false);
+            return;
+        }
+
+        if (type != WorkloadProfileType.Game) return;
+
+        const string csProcesses = "cs2,csgo";
+        const string protectedProcesses = "obs64,obs32,obs-browser-page,Discord,DiscordPTB,voicemeeter,voicemeeterpro,vmix,audiodg,steam,steamwebhelper,vgc,vgtray,faceitclient,EasyAntiCheat";
+        var preset = new GameProfile
+        {
+            Name = "CS Modu",
+            ProfileType = WorkloadProfileType.Game,
+            UsePriorityPolicy = true,
+            PriorityProcesses = csProcesses,
+            ProtectedProcesses = protectedProcesses,
+            BackgroundProcesses = "OneDrive,Widgets,WidgetService,PhoneExperienceHost",
+            Mode = PowerMode.StablePerformance,
+            RestoreClosedApps = false
         };
-        ProfileStatusText.Text = $"{ProfileTypeCombo.Text} profili için uygulamanı seç, sonra Kaydet'e bas.";
-        ProfilePathBox.Focus();
+
+        try
+        {
+            SetStatus($"{preset.Name} hazırlanıyor…");
+            var message = await _gameProfiles.ApplyPresetAsync(preset);
+            ProfileStatusText.Text = message;
+            RefreshDashboardPresetStatus();
+            ShowToast("Akıllı Denge etkin", message, ToastKind.Success);
+        }
+        catch (Exception ex) { ShowError(ex.Message); }
+    }
+
+    private async void DashboardStopWorkloadPreset_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var message = await _gameProfiles.StopPresetsAsync();
+            RefreshDashboardPresetStatus();
+            ProfileStatusText.Text = message;
+            ShowToast("Akıllı Denge durduruldu", message, ToastKind.Info);
+        }
+        catch (Exception ex) { ShowError(ex.Message); }
+    }
+
+    private void RefreshDashboardPresetStatus()
+    {
+        if (DashboardPresetStatusText is null || DashboardPresetStopButton is null || DashboardPresetStatusDot is null) return;
+        var isActive = _gameProfiles.HasActivePreset;
+        DashboardPresetStatusText.Text = isActive ? $"Aktif • {_gameProfiles.ActivePresetName}" : "Hazır mod seç";
+        DashboardPresetStatusText.Foreground = isActive
+            ? System.Windows.Media.Brushes.LightGreen
+            : (System.Windows.Media.Brush)FindResource("MutedBrush");
+        DashboardPresetStatusDot.Fill = isActive
+            ? System.Windows.Media.Brushes.LightGreen
+            : (System.Windows.Media.Brush)FindResource("CyanBrush");
+        DashboardPresetStopButton.Visibility = isActive ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task ScanGamesAsync(bool userInitiated)
@@ -1505,15 +1557,23 @@ public partial class MainWindow : Window
         RefreshTrayProfiles();
     }
 
-    private void NewProfileButton_Click(object sender, RoutedEventArgs e)
+    private void NewProfileButton_Click(object sender, RoutedEventArgs e) => PrepareNewProfile(WorkloadProfileType.Game, "Yeni Profil");
+
+    private void PrepareNewProfile(WorkloadProfileType type, string name)
     {
         ProfilesGrid.SelectedItem = null;
-        ProfileNameBox.Text = "Yeni Profil";
+        ProfileNameBox.Text = name;
         ProfilePathBox.Text = "";
-        ProfileTypeCombo.SelectedValue = WorkloadProfileType.Game;
+        ProfileTypeCombo.SelectedValue = type;
         ProfilePriorityPolicyCheckBox.IsChecked = true;
         ProfilePriorityProcessesBox.Text = "";
-        ProfileProtectedProcessesBox.Text = "obs64,Discord,RTSS,MSIAfterburner";
+        ProfileProtectedProcessesBox.Text = type switch
+        {
+            WorkloadProfileType.Stream or WorkloadProfileType.Design => "obs64,Discord,Voicemeeter",
+            WorkloadProfileType.Work => "ms-teams,msteams,Teams,Zoom,Webex,Discord,Voicemeeter",
+            WorkloadProfileType.Custom => "",
+            _ => "obs64,Discord,RTSS,MSIAfterburner"
+        };
         ProfileBackgroundBox.Text = "";
         ProfileCs2MaxPingCombo.SelectedValue = "0";
         ProfileLimitBackgroundUploadCheckBox.IsChecked = false;
@@ -1828,6 +1888,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(new Action(() =>
         {
             ProfileStatusText.Text = e.Detail;
+            RefreshDashboardPresetStatus();
             SetStatus(e.Started ? $"{e.ProfileName} profili etkin" : $"{e.ProfileName} profili tamamlandı");
             _trayStatusItem.Text = e.Started ? $"Aktif profil: {e.ProfileName}" : $"Geri yüklendi: {e.ProfileName}";
             ShowTrayNotification(

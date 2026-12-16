@@ -37,7 +37,7 @@
                     <TextBlock Text="W1SLEY" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
                     <TextBlock Text="  /  EDITION" FontSize="10" Foreground="#7A8090" VerticalAlignment="Center" />
                     <Border Background="#1D1419" BorderBrush="#492331" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="AppVersionText" Text="v0.4.8" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
+                        <TextBlock x:Name="AppVersionText" Text="v0.4.10" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
 
@@ -189,7 +189,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="Güvenli yapılandırma" FontSize="11.5" FontWeight="SemiBold" />
-                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.8 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
+                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.10 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -274,10 +274,15 @@
 
                     <!-- Tab 0: Ana Panel -->
                     <TabItem Header="Ana Panel">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel Margin="0,4,0,8">
+                        <Grid Margin="0,4,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="1.08*" />
+                                <RowDefinition Height="0.92*" />
+                                <RowDefinition Height="1*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                                 <!-- Live Hardware Telemetry Cards with Sparklines -->
-                                <Grid MinHeight="204">
+                                <Grid Grid.Row="0" MinHeight="0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition />
                                         <ColumnDefinition />
@@ -286,7 +291,7 @@
                                     </Grid.ColumnDefinitions>
 
                                     <!-- CPU Card -->
-                                    <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,8,0">
+                                    <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="13">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -308,7 +313,7 @@
                                             <TextBlock Grid.Row="1" x:Name="CpuUsageText" Text="--%" FontSize="31" FontWeight="Bold" Margin="0,6,0,0" />
                                             <TextBlock Grid.Row="2" x:Name="CpuMhzText" Text="Canlı -- GHz • -- MHz" Foreground="{StaticResource AccentSoftBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,0" />
                                             <TextBlock Grid.Row="3" x:Name="CpuModeTargetText" Text="Mod hedefi okunuyor…" Foreground="#C9CEDB" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
-                                            <Canvas Grid.Row="4" x:Name="CpuSparkCanvas" Height="34" Margin="0,10,0,8" ClipToBounds="True" SizeChanged="SparkCanvas_SizeChanged">
+                                            <Canvas Grid.Row="4" x:Name="CpuSparkCanvas" Height="24" Margin="0,6,0,5" ClipToBounds="True" SizeChanged="SparkCanvas_SizeChanged">
                                                 <Polygon x:Name="CpuSparkArea" Fill="#22DC2E58" />
                                                 <Polyline x:Name="CpuSparkLine" Stroke="{StaticResource AccentBrightBrush}" StrokeThickness="1.8" StrokeLineJoin="Round" />
                                             </Canvas>
@@ -317,7 +322,7 @@
                                     </Border>
 
                                     <!-- RAM Card -->
-                                    <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="4,0">
+                                    <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="4,0" Padding="13">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -334,7 +339,7 @@
                                             <TextBlock Grid.Row="1" x:Name="RamUsageText" Text="--%" FontSize="31" FontWeight="Bold" Margin="0,6,0,0" />
                                             <TextBlock Grid.Row="2" x:Name="RamDetailText" Text="-- / -- GB kullanılıyor" Foreground="{StaticResource CyanBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,0" />
                                             <TextBlock Grid.Row="3" x:Name="RamAvailableText" Text="-- GB kullanılabilir" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,4,0,0" />
-                                            <Canvas Grid.Row="4" x:Name="RamSparkCanvas" Height="34" Margin="0,10,0,8" ClipToBounds="True" SizeChanged="SparkCanvas_SizeChanged">
+                                            <Canvas Grid.Row="4" x:Name="RamSparkCanvas" Height="24" Margin="0,6,0,5" ClipToBounds="True" SizeChanged="SparkCanvas_SizeChanged">
                                                 <Polygon x:Name="RamSparkArea" Fill="#224DD0E1" />
                                                 <Polyline x:Name="RamSparkLine" Stroke="{StaticResource CyanBrush}" StrokeThickness="1.8" StrokeLineJoin="Round" />
                                             </Canvas>
@@ -343,7 +348,7 @@
                                     </Border>
 
                                     <!-- GPU Card -->
-                                    <Border Grid.Column="2" Style="{StaticResource CardStyle}" Margin="4,0">
+                                    <Border Grid.Column="2" Style="{StaticResource CardStyle}" Margin="4,0" Padding="13">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -364,7 +369,7 @@
                                                 <TextBlock Text=" • " Foreground="{StaticResource MutedBrush}" FontSize="11" />
                                                 <TextBlock x:Name="GpuVramText" Text="VRAM -- / -- GB" Foreground="{StaticResource MutedBrush}" FontSize="11" />
                                             </StackPanel>
-                                            <Canvas Grid.Row="4" x:Name="GpuSparkCanvas" Height="34" Margin="0,10,0,8" ClipToBounds="True" SizeChanged="SparkCanvas_SizeChanged">
+                                            <Canvas Grid.Row="4" x:Name="GpuSparkCanvas" Height="24" Margin="0,6,0,5" ClipToBounds="True" SizeChanged="SparkCanvas_SizeChanged">
                                                 <Polygon x:Name="GpuSparkArea" Fill="#223FD08F" />
                                                 <Polyline x:Name="GpuSparkLine" Stroke="{StaticResource SuccessBrush}" StrokeThickness="1.8" StrokeLineJoin="Round" />
                                             </Canvas>
@@ -373,7 +378,7 @@
                                     </Border>
 
                                     <!-- Thermal & Power Card -->
-                                    <Border Grid.Column="3" Style="{StaticResource CardStyle}" Margin="8,0,0,0">
+                                    <Border Grid.Column="3" Style="{StaticResource CardStyle}" Margin="8,0,0,0" Padding="13">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -416,16 +421,16 @@
                                 </Grid>
 
                                 <!-- Power Mode Selector -->
-                                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
+                                <Border Grid.Row="1" Style="{StaticResource CardStyle}" Margin="0,5,0,2" Padding="14">
                                     <StackPanel>
-                                        <Grid Margin="0,0,0,14">
+                                        <Grid Margin="0,0,0,8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
                                                 <TextBlock Text="GÜÇ VE BOOST YÖNETİMİ" Style="{StaticResource KickerText}" />
-                                                <TextBlock Text="Fişe takılı kullanımda işlemci boost davranışını tek tıkla değiştir." FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                                <TextBlock Text="Fişte işlemci boost davranışını tek tıkla değiştir." FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0" />
                                             </StackPanel>
                                             <Border Grid.Column="1" Background="#121722" BorderBrush="#272D3C" BorderThickness="1" CornerRadius="8" Padding="10,6" VerticalAlignment="Center">
                                                 <TextBlock Text="Pil ayarları korunur" Foreground="#A5ACBC" FontSize="11" FontWeight="SemiBold" />
@@ -433,7 +438,7 @@
                                         </Grid>
 
                                         <UniformGrid Columns="3">
-                                            <Button x:Name="AggressiveModeButton" Click="AggressiveModeButton_Click" Style="{StaticResource ModeButton}" Margin="0,0,7,0" ToolTip="En hızlı boost tepkisi; daha yüksek güç ve sıcaklık.">
+                                            <Button x:Name="AggressiveModeButton" Click="AggressiveModeButton_Click" Style="{StaticResource ModeButton}" MinHeight="76" Padding="10" Margin="0,0,7,0" ToolTip="En hızlı boost tepkisi; daha yüksek güç ve sıcaklık.">
                                                 <Grid>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto" />
@@ -449,12 +454,12 @@
                                                             <TextBlock Text="AKTİF" FontSize="9" FontWeight="Bold" Foreground="#FF9EB6" />
                                                         </Border>
                                                     </Grid>
-                                                    <TextBlock Grid.Row="1" Text="Aggressive • En hızlı frekans tepkisi" FontSize="11.5" Foreground="#FF9EB6" FontWeight="SemiBold" Margin="0,7,0,0" />
-                                                    <TextBlock Grid.Row="2" Text="Maksimum boost hızı. Güç tüketimi, sıcaklık ve fan sesi artabilir." Foreground="#BFC5D2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="Normal" />
+                                                    <TextBlock Grid.Row="1" Text="En hızlı frekans tepkisi" FontSize="10.5" Foreground="#FF9EB6" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                                    <TextBlock Grid.Row="2" Text="Güç ve sıcaklık artabilir." Foreground="#BFC5D2" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0" FontWeight="Normal" />
                                                 </Grid>
                                             </Button>
 
-                                            <Button x:Name="FullModeButton" Click="FullModeButton_Click" Style="{StaticResource ModeButton}" Margin="4,0" ToolTip="Oyun için güçlü ve dengeli boost davranışı.">
+                                            <Button x:Name="FullModeButton" Click="FullModeButton_Click" Style="{StaticResource ModeButton}" MinHeight="76" Padding="10" Margin="4,0" ToolTip="Oyun için güçlü ve dengeli boost davranışı.">
                                                 <Grid>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto" />
@@ -470,12 +475,12 @@
                                                             <TextBlock Text="AKTİF" FontSize="9" FontWeight="Bold" Foreground="#FF9EB6" />
                                                         </Border>
                                                     </Grid>
-                                                    <TextBlock Grid.Row="1" Text="Enabled • Dinamik tam boost" FontSize="11.5" Foreground="#E4B5C2" FontWeight="SemiBold" Margin="0,7,0,0" />
-                                                    <TextBlock Grid.Row="2" Text="Boost açık kalır; Windows frekansı yüke göre yönetir. Oyun için ideal." Foreground="#BFC5D2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="Normal" />
+                                                    <TextBlock Grid.Row="1" Text="Dinamik tam boost" FontSize="10.5" Foreground="#E4B5C2" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                                    <TextBlock Grid.Row="2" Text="Oyun için yüksek performans." Foreground="#BFC5D2" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0" FontWeight="Normal" />
                                                 </Grid>
                                             </Button>
 
-                                            <Button x:Name="StableModeButton" Click="StableModeButton_Click" Style="{StaticResource ModeButton}" Margin="7,0,0,0" ToolTip="Önerilen varsayılan; verimlilik ve kararlılık odaklı.">
+                                            <Button x:Name="StableModeButton" Click="StableModeButton_Click" Style="{StaticResource ModeButton}" MinHeight="76" Padding="10" Margin="7,0,0,0" ToolTip="Önerilen varsayılan; verimlilik ve kararlılık odaklı.">
                                                 <Grid>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto" />
@@ -491,8 +496,8 @@
                                                             <TextBlock Text="AKTİF" FontSize="9" FontWeight="Bold" Foreground="#8CF0BF" />
                                                         </Border>
                                                     </Grid>
-                                                    <TextBlock Grid.Row="1" Text="Efficient Enabled • Önerilen varsayılan" FontSize="11.5" Foreground="#84E0B5" FontWeight="SemiBold" Margin="0,7,0,0" />
-                                                    <TextBlock Grid.Row="2" Text="Verimlilik, düşük sıcaklık ve kararlı performans arasında güvenli denge." Foreground="#BFC5D2" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" FontWeight="Normal" />
+                                                    <TextBlock Grid.Row="1" Text="Önerilen verimli ayar" FontSize="10.5" Foreground="#84E0B5" FontWeight="SemiBold" Margin="0,4,0,0" />
+                                                    <TextBlock Grid.Row="2" Text="Daha serin ve kararlı çalışma." Foreground="#BFC5D2" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0" FontWeight="Normal" />
                                                 </Grid>
                                             </Button>
                                         </UniformGrid>
@@ -500,14 +505,14 @@
                                 </Border>
 
                                 <!-- Quick Action Hub & Live Overview -->
-                                <Grid Margin="0,14,0,0">
+                                <Grid Grid.Row="2" Margin="0,5,0,2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1.15*" />
                                         <ColumnDefinition Width="1.15*" />
                                         <ColumnDefinition Width="0.9*" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,7,0" Background="{StaticResource HeroCrimsonBrush}" BorderBrush="#6B2237">
+                                    <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,7,0" Padding="13" Background="{StaticResource HeroCrimsonBrush}" BorderBrush="#6B2237">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -515,7 +520,7 @@
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
                                             <StackPanel Orientation="Horizontal">
-                                                <Border Width="34" Height="34" CornerRadius="9" Background="#361622" BorderBrush="#872B45" BorderThickness="1" Margin="0,0,10,0">
+                                                <Border Width="30" Height="30" CornerRadius="9" Background="#361622" BorderBrush="#872B45" BorderThickness="1" Margin="0,0,8,0">
                                                     <TextBlock Text="&#xE945;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource AccentSoftBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
@@ -523,11 +528,11 @@
                                                     <TextBlock Text="Tek Tıkla Oyun Modu" FontSize="16" FontWeight="Bold" Foreground="White" />
                                                 </StackPanel>
                                             </StackPanel>
-                                            <StackPanel Grid.Row="1" Margin="0,10,0,12">
-                                                <TextBlock Text="Önerilen arka plan uygulamalarını kapatır, RAM'i zorla boşaltır ve Tam Performans uygular." Foreground="#C5C8D3" TextWrapping="Wrap" FontSize="11.5" />
-                                                <TextBlock x:Name="OptimizeSummaryText" Text="Önce RAM sekmesinden kapatılacak uygulamaları seçebilirsin." Foreground="{StaticResource AccentSoftBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" />
+                                            <StackPanel Grid.Row="1" Margin="0,7,0,8">
+                                                <TextBlock Text="Seçili arka plan uygulamalarını kapatır, RAM bakımı yapar ve Tam Performans uygular." Foreground="#C5C8D3" TextWrapping="Wrap" FontSize="10.5" />
+                                                <TextBlock x:Name="OptimizeSummaryText" Text="Kapatılacak uygulamaları RAM sekmesinden seç." Foreground="{StaticResource AccentSoftBrush}" FontSize="10" FontWeight="SemiBold" Margin="0,4,0,0" />
                                             </StackPanel>
-                                            <Button x:Name="QuickOptimizeButton" Grid.Row="2" Click="OneClickGameBoost_Click" Padding="18,10" HorizontalAlignment="Left">
+                                            <Button x:Name="QuickOptimizeButton" Grid.Row="2" Click="OneClickGameBoost_Click" Padding="13,7" HorizontalAlignment="Left">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" />
                                                     <TextBlock Text="OYUN MODUNU BAŞLAT" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
@@ -536,7 +541,7 @@
                                         </Grid>
                                     </Border>
 
-                                    <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="7,0" Background="{StaticResource HeroCyanBrush}" BorderBrush="#214854">
+                                    <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="7,0" Padding="13" Background="{StaticResource HeroCyanBrush}" BorderBrush="#214854">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -544,7 +549,7 @@
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
                                             <StackPanel Orientation="Horizontal">
-                                                <Border Width="34" Height="34" CornerRadius="9" Background="#142C34" BorderBrush="#265966" BorderThickness="1" Margin="0,0,10,0">
+                                                <Border Width="30" Height="30" CornerRadius="9" Background="#142C34" BorderBrush="#265966" BorderThickness="1" Margin="0,0,8,0">
                                                     <TextBlock Text="&#xE964;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource CyanBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
@@ -552,16 +557,16 @@
                                                     <TextBlock Text="Akıllı RAM Bakımı" FontSize="16" FontWeight="Bold" Foreground="White" />
                                                 </StackPanel>
                                             </StackPanel>
-                                            <TextBlock Grid.Row="1" Text="Güvenli bakım yalnızca W1SLEY belleğini düzenler. Zorla temizleme bütün çalışma kümelerini ve standby önbelleğini boşaltır." Foreground="#C5C8D3" Margin="0,10,0,12" TextWrapping="Wrap" FontSize="11.5" />
+                                            <TextBlock Grid.Row="1" Text="Güvenli bakım W1SLEY belleğini düzenler. Zorla boşaltma Windows önbelleğini de sıfırlar." Foreground="#C5C8D3" Margin="0,7,0,8" TextWrapping="Wrap" FontSize="10.5" />
                                             <StackPanel Grid.Row="2" Orientation="Horizontal">
-                                                <Button Click="CleanRamButton_Click" Padding="14,10" FontSize="12.5" Content="Güvenli Bakım" Style="{StaticResource SecondaryButton}" />
-                                                <Button Click="ForceCleanRamButton_Click" Padding="14,10" Margin="8,0,0,0" FontSize="12.5" Content="Zorla Boşalt" />
+                                                <Button Click="CleanRamButton_Click" Padding="12,7" FontSize="11.5" Content="Güvenli Bakım" Style="{StaticResource SecondaryButton}" />
+                                                <Button Click="ForceCleanRamButton_Click" Padding="12,7" Margin="7,0,0,0" FontSize="11.5" Content="Zorla Boşalt" />
                                             </StackPanel>
                                         </Grid>
                                     </Border>
 
                                     <!-- Quick System Summary Card -->
-                                    <Border Grid.Column="2" Style="{StaticResource CardStyle}" Margin="7,0,0,0">
+                                    <Border Grid.Column="2" Style="{StaticResource CardStyle}" Margin="7,0,0,0" Padding="13">
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -569,12 +574,12 @@
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
                                             <TextBlock Text="HIZLI SİSTEM DURUMU" Style="{StaticResource KickerText}" />
-                                            <StackPanel Grid.Row="1" Margin="0,10,0,10">
-                                                <Grid Margin="0,0,0,8">
+                                            <StackPanel Grid.Row="1" Margin="0,7,0,7">
+                                                <Grid Margin="0,0,0,5">
                                                     <TextBlock Text="RAM Bekçisi" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
                                                     <TextBlock x:Name="DashboardRamGuardianText" Text="Aktif (%80)" HorizontalAlignment="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource SuccessBrush}" />
                                                 </Grid>
-                                                <Grid Margin="0,0,0,8">
+                                                <Grid Margin="0,0,0,5">
                                                     <TextBlock Text="Windows Optimize" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
                                                     <TextBlock x:Name="DashboardWinOptText" Text="Taranıyor…" HorizontalAlignment="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CyanBrush}" />
                                                 </Grid>
@@ -591,128 +596,64 @@
                                     </Border>
                                 </Grid>
 
-                                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,8">
-                                    <Grid>
-                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                        <Grid Margin="0,0,0,12">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="OYUN MODLARI" Style="{StaticResource KickerText}" Foreground="#D78FA3" />
-                                                <TextBlock Text="Oyun kartların" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
-                                            </StackPanel>
-                                            <Button Grid.Column="1" Content="Oyunları düzenle" Style="{StaticResource CompactButton}" Click="GoToProfilesTab_Click" VerticalAlignment="Center" />
-                                        </Grid>
-                                        <Grid Grid.Row="1">
-                                            <TextBlock x:Name="DashboardGameProfilesEmptyText" Text="Oyun profilin eklendiğinde kartları burada görünür. Oyun Profilleri sayfasından oyunlarını tara ve mod olarak ekle." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" />
-                                            <ScrollViewer x:Name="DashboardGameProfilesScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                                                <ItemsControl x:Name="DashboardGameProfilesList">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Border Width="196" MinHeight="118" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
-                                                                <Grid>
-                                                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                                                    <Grid>
-                                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="34" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#1B202B" BorderBrush="#343C4C" BorderThickness="1">
-                                                                            <Image Source="{Binding IconSource, Mode=OneWay}" Width="20" Height="20" Stretch="Uniform" />
-                                                                        </Border>
-                                                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                                                            <TextBlock Text="{Binding ModeLabel}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,2,0,0" />
-                                                                        </StackPanel>
-                                                                    </Grid>
-                                                                    <TextBlock Grid.Row="1" Text="{Binding ProfileTypeLabel}" Foreground="#D78FA3" FontSize="10" Margin="0,8,0,7" VerticalAlignment="Center" />
-                                                                    <Button Grid.Row="2" Content="Bu modla başlat" Click="DashboardGameProfile_Click" Padding="9,6" HorizontalAlignment="Stretch" FontSize="11" />
-                                                                </Grid>
-                                                            </Border>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                        </Grid>
-                                    </Grid>
-                                </Border>
-
-                                <Border Style="{StaticResource CardStyle}" Margin="0,8,0,8">
+                                <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="0,4,0,0" Padding="10" ClipToBounds="True">
                                     <Grid>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
-                                        <Grid Margin="0,0,0,12">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="GENEL KULLANIM MODLARI" Style="{StaticResource KickerText}" Foreground="{StaticResource CyanBrush}" />
-                                                <TextBlock Text="Yayın, tasarım ve iş akışına göre" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                        <Grid Grid.Row="0" Margin="0,0,0,5">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="AKILLI DENGE" Style="{StaticResource KickerText}" Foreground="{StaticResource CyanBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="  •  CS ve özel modları tek tıkla uygula; kapanınca geri yükle" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
-                                            <Button Grid.Column="1" Content="Profilleri düzenle" Style="{StaticResource CompactButton}" Click="GoToProfilesTab_Click" VerticalAlignment="Center" />
+                                            <Border Grid.Column="1" Background="#111720" BorderBrush="#2A3340" BorderThickness="1" CornerRadius="8" Padding="8,4" Margin="8,0" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse x:Name="DashboardPresetStatusDot" Width="6" Height="6" Fill="{StaticResource CyanBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="DashboardPresetStatusText" Text="Hazır mod seç" Foreground="{StaticResource MutedBrush}" FontSize="9.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Button x:Name="DashboardPresetStopButton" Grid.Column="2" Content="Durdur" Style="{StaticResource CompactButton}" Click="DashboardStopWorkloadPreset_Click" Padding="8,5" FontSize="9.5" Margin="0,0,6,0" Visibility="Collapsed" VerticalAlignment="Center" />
+                                            <Button Grid.Column="3" Content="Profilleri yönet" Style="{StaticResource CompactButton}" Click="GoToProfilesTab_Click" Padding="9,5" FontSize="10" VerticalAlignment="Center" />
                                         </Grid>
-                                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
-                                                    <Grid>
-                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                                        <TextBlock Text="YAYIN" Foreground="#D78FA3" Style="{StaticResource KickerText}" />
-                                                        <TextBlock Grid.Row="1" Text="OBS, ses ve sohbet uygulamalarını korumaya göre hazırla." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
-                                                        <Button Grid.Row="2" Content="Yayın profili oluştur" Tag="Stream" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
-                                                    </Grid>
-                                                </Border>
-                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
-                                                    <Grid>
-                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                                        <TextBlock Text="TASARIM / RENDER" Foreground="{StaticResource CyanBrush}" Style="{StaticResource KickerText}" />
-                                                        <TextBlock Grid.Row="1" Text="Blender, Premiere veya seçtiğin üretim uygulamalarını öne al." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
-                                                        <Button Grid.Row="2" Content="Tasarım profili oluştur" Tag="Design" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
-                                                    </Grid>
-                                                </Border>
-                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
-                                                    <Grid>
-                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                                        <TextBlock Text="İŞ / TOPLANTI" Foreground="{StaticResource SuccessBrush}" Style="{StaticResource KickerText}" />
-                                                        <TextBlock Grid.Row="1" Text="Toplantı, ses ve iş uygulamalarını kullanım boyunca koru." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
-                                                        <Button Grid.Row="2" Content="İş profili oluştur" Tag="Work" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
-                                                    </Grid>
-                                                </Border>
-                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
-                                                    <Grid>
-                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                                        <TextBlock Text="ÖZEL" Foreground="{StaticResource WarningBrush}" Style="{StaticResource KickerText}" />
-                                                        <TextBlock Grid.Row="1" Text="Öncelik ve koruma listelerini kendi uygulamalarına göre seç." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
-                                                        <Button Grid.Row="2" Content="Özel profil oluştur" Tag="Custom" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
-                                                    </Grid>
-                                                </Border>
-                                            </StackPanel>
-                                        </ScrollViewer>
-                                        <TextBlock Grid.Row="2" Text="KAYITLI PROFİLLER" Style="{StaticResource KickerText}" Margin="0,14,0,8" />
-                                        <Grid Grid.Row="3">
-                                            <TextBlock x:Name="DashboardOtherProfilesEmptyText" Text="Bir moddan profil oluşturduğunda, uygulamaya bağlanmış başlatma kartları burada görünür." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="11.5" VerticalAlignment="Center" />
-                                            <ScrollViewer x:Name="DashboardOtherProfilesScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                                                <ItemsControl x:Name="DashboardOtherProfilesList">
+                                        <UniformGrid Grid.Row="1" Columns="2" HorizontalAlignment="Stretch" Margin="0,0,0,5">
+                                            <Button Tag="Game" Click="DashboardApplyWorkloadPreset_Click" Style="{StaticResource SecondaryButton}" MinHeight="52" Padding="8,6" Margin="0,0,6,0" Background="#1C1922" BorderBrush="#583044" ToolTip="Yalnızca CS2 ve CS:GO süreçlerine geçici olarak öncelik verir.">
+                                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                    <Border Width="25" Height="25" CornerRadius="8" Background="#321824" BorderBrush="#71324B" BorderThickness="1"><TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource AccentSoftBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="CS / CS2" FontWeight="Bold" FontSize="10" HorizontalAlignment="Left" /><TextBlock Text="CS süreçlerine öncelik ver" Foreground="{StaticResource MutedBrush}" FontSize="9" HorizontalAlignment="Left" Margin="0,2,0,0" /></StackPanel>
+                                                </Grid>
+                                            </Button>
+                                            <Button Tag="Custom" Click="DashboardApplyWorkloadPreset_Click" Style="{StaticResource SecondaryButton}" MinHeight="52" Padding="8,6" Margin="6,0,0,0" Background="#1B1C20" BorderBrush="#494638" ToolTip="Kayıtlı özel profilini başlatır; ilk tıklamada profil oluşturucuyu açar.">
+                                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                    <Border Width="25" Height="25" CornerRadius="8" Background="#26251F" BorderBrush="#494638" BorderThickness="1"><TextBlock Text="&#xE713;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource WarningBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="ÖZEL" FontWeight="Bold" FontSize="10" HorizontalAlignment="Left" /><TextBlock Text="Profilini başlat veya oluştur" Foreground="{StaticResource MutedBrush}" FontSize="9" HorizontalAlignment="Left" Margin="0,2,0,0" /></StackPanel>
+                                                </Grid>
+                                            </Button>
+                                        </UniformGrid>
+                                        <Grid x:Name="DashboardProfilesRow" Grid.Row="2" Height="68" Visibility="Collapsed">
+                                            <ScrollViewer x:Name="DashboardProfilesScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                                <ItemsControl x:Name="DashboardProfilesList">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border Width="196" MinHeight="112" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
+                                                            <Border Width="176" Height="64" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="10" Padding="6" Margin="0,0,8,2">
                                                                 <Grid>
-                                                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                                                     <Grid>
-                                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="34" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#1B202B" BorderBrush="#343C4C" BorderThickness="1">
-                                                                            <Image Source="{Binding IconSource, Mode=OneWay}" Width="20" Height="20" Stretch="Uniform" />
+                                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="27" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                                        <Border Width="22" Height="22" CornerRadius="6" Background="#1B202B" BorderBrush="#343C4C" BorderThickness="1">
+                                                                            <Image Source="{Binding IconSource, Mode=OneWay}" Width="16" Height="16" Stretch="Uniform" />
                                                                         </Border>
-                                                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                                                            <TextBlock Text="{Binding ProfileTypeLabel}" Foreground="{StaticResource CyanBrush}" FontSize="10" Margin="0,2,0,0" />
+                                                                        <StackPanel Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Text="{Binding ProfileTypeLabel}" Foreground="{StaticResource CyanBrush}" FontSize="9" Margin="0,1,0,0" />
                                                                         </StackPanel>
                                                                     </Grid>
-                                                                    <TextBlock Grid.Row="1" Text="{Binding ModeLabel}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,8,0,7" VerticalAlignment="Center" />
-                                                                    <Button Grid.Row="2" Content="Profili başlat" Click="DashboardOtherProfile_Click" Padding="9,6" HorizontalAlignment="Stretch" FontSize="11" />
+                                                                    <Button Grid.Row="1" Content="Profili başlat" Click="DashboardProfile_Click" Padding="8,3" Margin="0,4,0,0" HorizontalAlignment="Stretch" FontSize="9.5" />
                                                                 </Grid>
                                                             </Border>
                                                         </DataTemplate>
@@ -722,8 +663,7 @@
                                         </Grid>
                                     </Grid>
                                 </Border>
-                            </StackPanel>
-                        </ScrollViewer>
+                        </Grid>
                     </TabItem>
 
                     <!-- Tab 1: RAM ve İşlemler -->
@@ -1948,7 +1888,7 @@
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Text="MEVCUT SÜRÜM" Style="{StaticResource KickerText}" />
-                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.8" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
+                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.10" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="6,0">

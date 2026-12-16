@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## v0.4.10
+
+- Özel kartında kayıtlı ve etkin profil yoksa uyarı bildirimi yerine Uygulama Profilleri sayfası açılır.
+- İlk kullanımda Özel türü seçilmiş, adı hazır ve uygulama yolu alanına odaklanmış profil oluşturucu gösterilir; kayıtlı fakat kullanılamayan özel profiller doğrudan düzenlemeye açılır.
+
+## v0.4.9
+
+- Ana Panel'de yalnızca CS ve Özel hazır mod kartları bırakıldı; Yayın, Tasarım ve İş kartları arayüzden kaldırıldı.
+- CS modu yalnızca CS2/CS:GO süreçlerine geçici öncelik verir; OBS, ses ve anti-cheat süreçlerini korur ve durdurulunca ayarları geri yükler.
+- Özel kısayol kayıtlı özel profili doğrudan başlatır; kayıtlı profil verileri korunur.
+- Ana Panel'in dikey kaydırma ihtiyacı kaldırıldı; güç, telemetri ve hızlı işlem kartları tek ekrana sığacak şekilde sıkıştırıldı.
+
 ## v0.4.8
 
 - CS2'nin kendi SDR POP ölçümü tek tıkla başlatılıyor; en düşük ölçülen değere 10 ms pay eklenerek eşleştirme sınırı öneriliyor.
