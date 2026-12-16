@@ -73,7 +73,7 @@ public partial class MainWindow : Window
     private readonly Forms.NotifyIcon _trayIcon = new();
     private readonly Forms.ContextMenuStrip _trayMenu = new();
     private readonly Forms.ToolStripMenuItem _trayStatusItem = new("Hazır") { Enabled = false };
-    private readonly Forms.ToolStripMenuItem _trayProfilesMenu = new("Oyun Profilleri");
+    private readonly Forms.ToolStripMenuItem _trayProfilesMenu = new("Uygulama Profilleri");
     private readonly Forms.ToolStripMenuItem _trayUpdateItem = new("Güncellemeleri Denetle");
     private static readonly Lazy<System.Media.SoundPlayer?> NotificationSoundPlayer = new(CreateNotificationSoundPlayer);
 
@@ -152,6 +152,15 @@ public partial class MainWindow : Window
             new ModeOption("Kararlı Performans — Efficient Enabled", PowerMode.StablePerformance)
         };
         ProfileModeCombo.SelectedValue = PowerMode.StablePerformance;
+        ProfileTypeCombo.ItemsSource = new[]
+        {
+            new ProfileTypeOption("Oyun", WorkloadProfileType.Game),
+            new ProfileTypeOption("Yayın", WorkloadProfileType.Stream),
+            new ProfileTypeOption("Tasarım / Render", WorkloadProfileType.Design),
+            new ProfileTypeOption("İş / Toplantı", WorkloadProfileType.Work),
+            new ProfileTypeOption("Özel", WorkloadProfileType.Custom)
+        };
+        ProfileTypeCombo.SelectedValue = WorkloadProfileType.Game;
         ProfileDnsCombo.ItemsSource = new[]
         {
             new DnsOption("DNS'i değiştirme", GameDnsMode.Unchanged),
@@ -160,6 +169,7 @@ public partial class MainWindow : Window
             new DnsOption("Otomatik — DHCP", GameDnsMode.Automatic)
         };
         ProfileDnsCombo.SelectedValue = GameDnsMode.Unchanged;
+        UpdateProfilePolicyUi();
 
         _logger.EntryWritten += (_, entry) => Dispatcher.BeginInvoke(() =>
         {
@@ -209,7 +219,7 @@ public partial class MainWindow : Window
         ("RAM ve İşlemler", "Arka plan yükünü incele, güvenli süreçleri seçerek hafiflet.", "PERFORMANS  /  BELLEK"),
         ("Mini Benchmark", "Seçili güç modunun kısa ve güvenli performans ölçümünü yap.", "PERFORMANS  /  ÖLÇÜM"),
         ("Başlangıç", "Windows ile açılan uygulamaları tek noktadan yönet.", "SİSTEM  /  BAŞLANGIÇ"),
-        ("Oyun Profilleri", "Oyunlara özel performans ve arka plan davranışı oluştur.", "OYUN  /  PROFİLLER"),
+        ("Uygulama Profilleri", "Oyun, yayın, tasarım ve iş uygulamaları için geçici işlem öncelikleri tanımla.", "PERFORMANS  /  UYGULAMA PROFİLLERİ"),
         ("Güvenlik ve Sağlık", "Tehdit, aygıt, disk ve kritik Windows olay kontrollerini çalıştır.", "SİSTEM  /  GÜVENLİK"),
         ("Uygulama Temizleyici", "İsteğe bağlı Windows paketlerini kontrollü biçimde kaldır.", "SİSTEM  /  UYGULAMALAR"),
         ("Log ve Geri Al", "Yapılan değişiklikleri incele ve desteklenen işlemleri geri al.", "SİSTEM  /  İŞLEM GEÇMİŞİ"),
@@ -390,7 +400,32 @@ public partial class MainWindow : Window
         SetStatus("Hazır");
         _ = ScanGamesAsync(false);
         _ = RefreshWinTweaksAsync(false);
+        ShowReleaseNotesIfUpdated();
         _ = CheckUpdatesOnStartupAsync();
+    }
+
+    private void ShowReleaseNotesIfUpdated()
+    {
+        var settings = _updateService.LoadSettings();
+        var currentVersion = AppUpdateService.CurrentVersion;
+        var previousVersion = AppUpdateService.ParseReleaseVersion(settings.LastRunVersion);
+        var hadCompletedSetup = (System.Windows.Application.Current as App)?.HadCompletedSetupAtLaunch == true;
+        var isNewInstalledVersion = hadCompletedSetup &&
+            (previousVersion is null || currentVersion > previousVersion);
+
+        if (isNewInstalledVersion)
+        {
+            var versionText = AppUpdateService.CurrentVersionText;
+            var notes = AppUpdateService.GetReleaseNotesForVersion(versionText);
+            if (!string.IsNullOrWhiteSpace(notes))
+            {
+                var releaseNotesWindow = new ReleaseNotesWindow(versionText, notes) { Owner = this };
+                releaseNotesWindow.ShowDialog();
+            }
+        }
+
+        settings.LastRunVersion = AppUpdateService.CurrentVersionText;
+        _updateService.SaveSettings(settings);
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
@@ -399,7 +434,7 @@ public partial class MainWindow : Window
         {
             if (!_isClosing)
             {
-                var answer = ShowThemedDialog("Bir oyun profili aktif. Tepsiye küçültürsen izleme ve otomatik geri yükleme devam eder. Tepsiye küçültülsün mü?", "W1SLEY Edition", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                var answer = ShowThemedDialog("Bir uygulama profili aktif. Tepsiye küçültürsen izleme ve ayarları geri yükleme devam eder. Tepsiye küçültülsün mü?", "W1SLEY Edition", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                 if (answer == MessageBoxResult.Yes)
                 {
                     e.Cancel = true;
@@ -1231,7 +1266,21 @@ public partial class MainWindow : Window
         foreach (var game in selected)
         {
             if (_profiles.Any(p => p.ExecutablePath.Equals(game.ExecutablePath, StringComparison.OrdinalIgnoreCase))) continue;
-            AddProfile(new GameProfile { Name = game.Name, ExecutablePath = game.ExecutablePath, IconPath = game.IconPath, Mode = PowerMode.StablePerformance, RiskAcknowledged = true, DnsMode = GameDnsMode.Unchanged, BackgroundProcesses = "Widgets,OneDrive,ms-teams", RestoreClosedApps = true });
+            AddProfile(new GameProfile
+            {
+                Name = game.Name,
+                ExecutablePath = game.ExecutablePath,
+                IconPath = game.IconPath,
+                ProfileType = WorkloadProfileType.Game,
+                UsePriorityPolicy = true,
+                PriorityProcesses = Path.GetFileNameWithoutExtension(game.ExecutablePath),
+                ProtectedProcesses = "obs64,Discord,RTSS,MSIAfterburner",
+                Mode = PowerMode.StablePerformance,
+                RiskAcknowledged = true,
+                DnsMode = GameDnsMode.Unchanged,
+                BackgroundProcesses = "",
+                RestoreClosedApps = false
+            });
         }
         _gameProfiles.Save(_profiles);
         ProfilesGrid.Items.Refresh();
@@ -1241,22 +1290,27 @@ public partial class MainWindow : Window
     private void NewProfileButton_Click(object sender, RoutedEventArgs e)
     {
         ProfilesGrid.SelectedItem = null;
-        ProfileNameBox.Text = "Yeni Oyun";
+        ProfileNameBox.Text = "Yeni Profil";
         ProfilePathBox.Text = "";
-        ProfileBackgroundBox.Text = "Widgets,OneDrive,ms-teams";
+        ProfileTypeCombo.SelectedValue = WorkloadProfileType.Game;
+        ProfilePriorityPolicyCheckBox.IsChecked = true;
+        ProfilePriorityProcessesBox.Text = "";
+        ProfileProtectedProcessesBox.Text = "obs64,Discord,RTSS,MSIAfterburner";
+        ProfileBackgroundBox.Text = "";
         ProfileModeCombo.SelectedValue = PowerMode.StablePerformance;
         ProfileDnsCombo.SelectedValue = GameDnsMode.Unchanged;
-        ProfileRestoreCheckBox.IsChecked = true;
+        ProfileRestoreCheckBox.IsChecked = false;
         SetProfileIcon(null);
+        UpdateProfilePolicyUi();
     }
 
     private void BrowseGameButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Oyun uygulaması (*.exe)|*.exe", CheckFileExists = true };
+        var dialog = new OpenFileDialog { Filter = "Uygulama (*.exe)|*.exe", CheckFileExists = true };
         if (dialog.ShowDialog() == true)
         {
             ProfilePathBox.Text = dialog.FileName;
-            if (string.IsNullOrWhiteSpace(ProfileNameBox.Text) || ProfileNameBox.Text == "Yeni Oyun")
+            if (string.IsNullOrWhiteSpace(ProfileNameBox.Text) || ProfileNameBox.Text == "Yeni Profil")
                 ProfileNameBox.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
             SetProfileIcon(_gameDiscovery.GetIconPath(dialog.FileName));
         }
@@ -1264,18 +1318,27 @@ public partial class MainWindow : Window
 
     private void SaveProfileButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!File.Exists(ProfilePathBox.Text)) { ShowInfo("Geçerli bir oyun .exe dosyası seç."); return; }
+        if (!File.Exists(ProfilePathBox.Text)) { ShowInfo("Geçerli bir uygulama .exe dosyası seç."); return; }
         var selectedMode = ProfileModeCombo.SelectedValue is PowerMode mode ? mode : PowerMode.StablePerformance;
-        if (PowerModeService.RequiresWarning(selectedMode))
+        var usePriorityPolicy = ProfilePriorityPolicyCheckBox.IsChecked == true;
+        if (!usePriorityPolicy && PowerModeService.RequiresWarning(selectedMode))
         {
             var answer = ShowThemedDialog(
-                $"Bu profil oyun açıldığında otomatik olarak {PowerModeService.Label(selectedMode)} uygulayacak. Güç tüketimi ve sıcaklık artabilir; donanım uyumluluğu kullanıcı sorumluluğundadır. Profil kaydedilsin mi?",
-                "Agresif Oyun Profili Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                $"Bu profil tetikleyici uygulama açıldığında otomatik olarak {PowerModeService.Label(selectedMode)} uygulayacak. Güç tüketimi ve sıcaklık artabilir; donanım uyumluluğu kullanıcı sorumluluğundadır. Profil kaydedilsin mi?",
+                "Agresif Profil Onayı", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
         }
         var profile = ProfilesGrid.SelectedItem as GameProfile ?? new GameProfile();
-        profile.Name = string.IsNullOrWhiteSpace(ProfileNameBox.Text) ? Path.GetFileNameWithoutExtension(ProfilePathBox.Text) : ProfileNameBox.Text.Trim();
+        profile.Name = string.IsNullOrWhiteSpace(ProfileNameBox.Text) || ProfileNameBox.Text == "Yeni Profil"
+            ? Path.GetFileNameWithoutExtension(ProfilePathBox.Text)
+            : ProfileNameBox.Text.Trim();
         profile.ExecutablePath = ProfilePathBox.Text.Trim();
+        profile.ProfileType = ProfileTypeCombo.SelectedValue is WorkloadProfileType type ? type : WorkloadProfileType.Game;
+        profile.UsePriorityPolicy = usePriorityPolicy;
+        profile.PriorityProcesses = string.IsNullOrWhiteSpace(ProfilePriorityProcessesBox.Text)
+            ? Path.GetFileNameWithoutExtension(profile.ExecutablePath)
+            : ProfilePriorityProcessesBox.Text.Trim();
+        profile.ProtectedProcesses = ProfileProtectedProcessesBox.Text.Trim();
         profile.Mode = selectedMode;
         profile.RiskAcknowledged = true;
         profile.DnsMode = ProfileDnsCombo.SelectedValue is GameDnsMode dnsMode ? dnsMode : GameDnsMode.Unchanged;
@@ -1294,7 +1357,7 @@ public partial class MainWindow : Window
     private void DeleteProfileButton_Click(object sender, RoutedEventArgs e)
     {
         if (ProfilesGrid.SelectedItem is not GameProfile profile) return;
-        var answer = ShowThemedDialog($"'{profile.Name}' oyun profili silinsin mi?", "Profili Sil", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        var answer = ShowThemedDialog($"'{profile.Name}' uygulama profili silinsin mi?", "Profili Sil", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
         _profiles.Remove(profile);
         _gameProfiles.Save(_profiles);
@@ -1306,27 +1369,74 @@ public partial class MainWindow : Window
     {
         if (ProfilesGrid.SelectedItem is not GameProfile profile) return;
         ProfileNameBox.Text = profile.Name;
+        ProfileTypeCombo.SelectedValue = profile.ProfileType;
         ProfilePathBox.Text = profile.ExecutablePath;
+        ProfilePriorityPolicyCheckBox.IsChecked = profile.UsePriorityPolicy;
+        ProfilePriorityProcessesBox.Text = profile.PriorityProcesses;
+        ProfileProtectedProcessesBox.Text = profile.ProtectedProcesses;
         ProfileModeCombo.SelectedValue = profile.Mode;
         ProfileDnsCombo.SelectedValue = profile.DnsMode;
         ProfileBackgroundBox.Text = profile.BackgroundProcesses;
         ProfileRestoreCheckBox.IsChecked = profile.RestoreClosedApps;
+        UpdateProfilePolicyUi();
         SetProfileIcon(profile.IconPath);
+    }
+
+    private void ProfileTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ProfilesGrid?.SelectedItem is not null || ProfileProtectedProcessesBox is null) return;
+        var type = ProfileTypeCombo.SelectedValue is WorkloadProfileType selected
+            ? selected
+            : WorkloadProfileType.Game;
+        ProfileProtectedProcessesBox.Text = type switch
+        {
+            WorkloadProfileType.Stream => "obs64,Discord,Voicemeeter",
+            WorkloadProfileType.Design => "obs64,Discord,Voicemeeter",
+            WorkloadProfileType.Work => "ms-teams,msteams,Teams,Zoom,Webex,Discord,Voicemeeter",
+            WorkloadProfileType.Custom => "",
+            _ => "obs64,Discord,RTSS,MSIAfterburner"
+        };
+    }
+
+    private void ProfilePolicyMode_Changed(object sender, RoutedEventArgs e) => UpdateProfilePolicyUi();
+
+    private void UpdateProfilePolicyUi()
+    {
+        if (ProfilePriorityPolicyCheckBox is null || PriorityPolicyFieldsPanel is null ||
+            LegacyProfileSettingsPanel is null || ProfilePolicyHintText is null ||
+            ProfileBackgroundLabelText is null || ProfileBackgroundHintText is null || ProfileBackgroundBox is null) return;
+        var priorityPolicy = ProfilePriorityPolicyCheckBox.IsChecked == true;
+        PriorityPolicyFieldsPanel.Visibility = priorityPolicy ? Visibility.Visible : Visibility.Collapsed;
+        LegacyProfileSettingsPanel.Visibility = priorityPolicy ? Visibility.Collapsed : Visibility.Visible;
+        ProfilePolicyHintText.Text = priorityPolicy
+            ? "Windows CPU işlem önceliği geçici ayarlanır. Koru listesi korunur; Yayın/İş profillerinde korunan uygulama çalışınca ana uygulama Normal'de kalır. GPU ayarları değiştirilmez."
+            : "Klasik profil güç/DNS ayarlarını uygular ve listelenen uygulamaları kapatabilir. Eski profillerin davranışı korunur.";
+        ProfilePolicyHintText.Foreground = (System.Windows.Media.Brush)FindResource(
+            priorityPolicy ? "SuccessBrush" : "WarningBrush");
+        ProfileBackgroundLabelText.Text = priorityPolicy
+            ? "Arka planda önceliği düşürülecekler"
+            : "Profil sırasında kapatılacaklar";
+        ProfileBackgroundBox.Tag = priorityPolicy
+            ? "İsteğe bağlı: WidgetService, OneDrive"
+            : "Eski profil davranışı: Widgets, OneDrive";
+        ProfileBackgroundHintText.Text = priorityPolicy
+            ? "Yalnızca yazdığın uygulamalar Below Normal olur; sistem süreçleri korunur."
+            : "Listelenen işlemler eski profil davranışıyla kapatılır; yeniden açma seçeneği aşağıdadır.";
     }
 
     private async void LaunchProfileButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ProfilesGrid.SelectedItem is not GameProfile profile) { ShowInfo("Önce başlatılacak oyun profilini seç."); return; }
+        if (ProfilesGrid.SelectedItem is not GameProfile profile) { ShowInfo("Önce başlatılacak uygulama profilini seç."); return; }
         await LaunchProfileAsync(profile, minimizeToTray: true);
     }
 
     private async Task LaunchProfileAsync(GameProfile profile, bool minimizeToTray)
     {
-        if (PowerModeService.RequiresWarning(profile.Mode))
+        if (!profile.UsePriorityPolicy && PowerModeService.RequiresWarning(profile.Mode))
         {
             var answer = ShowThemedDialog(
-                $"'{profile.Name}' {PowerModeService.Label(profile.Mode)} kullanacak. Bu mod daha yüksek sıcaklık ve güç tüketimi oluşturabilir. Oyun şimdi başlatılsın mı?",
-                "Agresif Oyun Profili", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                $"'{profile.Name}' {PowerModeService.Label(profile.Mode)} kullanacak. Bu mod daha yüksek sıcaklık ve güç tüketimi oluşturabilir. Uygulama şimdi başlatılsın mı?",
+                "Agresif Profil", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes) return;
         }
 
@@ -1358,8 +1468,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ProfileStatusText.Text = "Profil uygulanamadı: " + ex.Message;
-            SetStatus("Oyun profili uygulanamadı");
+            ProfileStatusText.Text = "Uygulama profili uygulanamadı: " + ex.Message;
+            SetStatus("Uygulama profili uygulanamadı");
         }
         finally { _profilePollBusy = false; }
     }
@@ -1457,7 +1567,7 @@ public partial class MainWindow : Window
         }
         foreach (var profile in enabledProfiles)
         {
-            var item = new Forms.ToolStripMenuItem($"{profile.Name}  •  {profile.ModeLabel}");
+            var item = new Forms.ToolStripMenuItem($"{profile.Name}  •  {profile.ProfileTypeLabel}");
             item.Click += (_, _) => Dispatcher.BeginInvoke(new Action(async () => await LaunchProfileAsync(profile, minimizeToTray: true)));
             _trayProfilesMenu.DropDownItems.Add(item);
         }
@@ -1466,7 +1576,7 @@ public partial class MainWindow : Window
     private void UpdateTrayStatus(PowerMode mode)
     {
         _trayStatusItem.Text = _gameProfiles.IsActive
-            ? $"Aktif oyun: {_gameProfiles.ActiveProfileName}"
+            ? $"Aktif profil: {_gameProfiles.ActiveProfileName}"
             : $"Mod: {PowerModeService.Label(mode)}";
     }
 
@@ -1475,11 +1585,11 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(new Action(() =>
         {
             ProfileStatusText.Text = e.Detail;
-            SetStatus(e.Started ? $"{e.ProfileName} oyun profili etkin" : $"{e.ProfileName} oturumu tamamlandı");
-            _trayStatusItem.Text = e.Started ? $"Aktif oyun: {e.ProfileName}" : $"Geri yüklendi: {e.ModeLabel}";
+            SetStatus(e.Started ? $"{e.ProfileName} profili etkin" : $"{e.ProfileName} profili tamamlandı");
+            _trayStatusItem.Text = e.Started ? $"Aktif profil: {e.ProfileName}" : $"Geri yüklendi: {e.ProfileName}";
             ShowTrayNotification(
-                e.Started ? $"{e.ProfileName} algılandı" : $"{e.ProfileName} kapandı",
-                e.Started ? $"Uygulanan mod: {e.ModeLabel}" : "Önceki güç, DNS ve uygulama durumu geri yüklendi.",
+                e.Started ? $"{e.ProfileName} profili etkin" : $"{e.ProfileName} profili tamamlandı",
+                e.Detail,
                 e.Started ? Forms.ToolTipIcon.Info : Forms.ToolTipIcon.None);
         }));
     }
@@ -2175,7 +2285,7 @@ public partial class MainWindow : Window
         if (_gameProfiles.IsActive)
         {
             var confirmProfile = ShowThemedDialog(
-                $"'{_gameProfiles.ActiveProfileName}' oyun profili şu anda aktif. Güncelleme için aktif profil ayarları geri yüklenip uygulama yeniden başlatılacak. Devam edilsin mi?",
+                $"'{_gameProfiles.ActiveProfileName}' uygulama profili şu anda aktif. Güncelleme için profil ayarları geri yüklenip uygulama yeniden başlatılacak. Devam edilsin mi?",
                 "Güncelleme Onayı",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
@@ -2559,5 +2669,6 @@ public partial class MainWindow : Window
 
     private sealed record ModeOption(string Label, PowerMode Value);
     private sealed record DnsOption(string Label, GameDnsMode Value);
+    private sealed record ProfileTypeOption(string Label, WorkloadProfileType Value);
     private enum ToastKind { Success, Info, Warning, Error }
 }

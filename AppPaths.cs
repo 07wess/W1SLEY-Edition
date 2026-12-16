@@ -20,6 +20,7 @@ public static class AppPaths
     public static string CrashDetectorStatePath { get; } = Path.Combine(DataDirectory, "crash-detector-state.json");
     public static string SetupCompletedPath { get; } = Path.Combine(DataDirectory, "setup-v1.complete");
     public static string UpdateSettingsPath { get; } = Path.Combine(DataDirectory, "update-settings.json");
+    public static string ProcessPriorityBackupPath { get; } = Path.Combine(DataDirectory, "process-priority-backup.json");
 
     public static void EnsureCreated()
     {

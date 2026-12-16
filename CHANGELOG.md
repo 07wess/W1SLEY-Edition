@@ -1,5 +1,19 @@
 # Değişiklik Günlüğü
 
+## v0.4.4
+
+- Uygulama profilleri Oyun, Yayın, Tasarım / Render, İş / Toplantı ve Özel kullanım türlerini destekliyor.
+- Her profilde öncelik verilecek, korunacak ve isteğe bağlı olarak arka planda sınırlandırılacak işlemler seçilebiliyor.
+- Yeni güvenli profil modu uygulamaları kapatmadan yalnızca işlem önceliklerini geçici olarak ayarlıyor; koruma listesi öncelik kurallarından üstün.
+- Profil tetikleyicisi kapanınca özgün işlem öncelikleri geri yükleniyor; uygulama beklenmedik biçimde kapanırsa kayıtlı öncelikler sonraki açılışta kurtarılıyor.
+- Yayın profilleri OBS ve ses/sohbet uygulamalarını koruyabiliyor; GPU ayarları kendiliğinden değiştirilmez.
+- Eski oyun profilleri güç, DNS ve arka plan uygulaması ayarlarıyla çalışmaya devam ediyor.
+
+## v0.4.3
+
+- Uygulama güncellendikten sonra yeni sürümdeki değişiklikleri gösteren pencere eklendi.
+- Değişiklik penceresi mevcut kurulumlarda yeni sürüm için bir kez açılır; ilk kurulumda gösterilmez.
+
 ## v0.4.2
 
 - Windows mesaj kutuları W1SLEY temalı onay ve uyarı pencerelerine taşındı.

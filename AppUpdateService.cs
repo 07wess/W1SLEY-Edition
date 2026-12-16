@@ -21,6 +21,7 @@ public sealed class UpdateSettings
     public bool AutoCheckOnStartup { get; set; } = true;
     public bool ShowTrayNotification { get; set; } = true;
     public bool NotificationSoundEnabled { get; set; } = true;
+    public string? LastRunVersion { get; set; }
     public string? SkippedVersion { get; set; }
     public DateTimeOffset? LastCheckedAt { get; set; }
 }
@@ -83,7 +84,7 @@ public sealed class AppUpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? "0.4.2" : $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
+            return v is null ? "0.4.4" : $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -92,7 +93,7 @@ public sealed class AppUpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? new Version(0, 4, 2) : new Version(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
+            return v is null ? new Version(0, 4, 4) : new Version(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
         }
     }
 
@@ -609,6 +610,35 @@ if (Test-Path -LiteralPath $manifest.ExePath) {
         return formatted.Count == 0
             ? "Bu sürüm için sürüm notu GitHub üzerinde yer alıyor."
             : string.Join(Environment.NewLine, formatted);
+    }
+
+    public static string GetReleaseNotesForVersion(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return "";
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "CHANGELOG.md");
+            if (!File.Exists(path)) return "";
+
+            var lines = File.ReadAllLines(path, Encoding.UTF8);
+            var heading = $"## v{version}";
+            var start = Array.FindIndex(lines, line =>
+                line.Trim().Equals(heading, StringComparison.OrdinalIgnoreCase));
+            if (start < 0) return "";
+
+            var nextLine = start + 1;
+            var end = nextLine < lines.Length
+                ? Array.FindIndex(lines, nextLine, line =>
+                    line.TrimStart().StartsWith("## v", StringComparison.OrdinalIgnoreCase))
+                : -1;
+            if (end < 0) end = lines.Length;
+
+            return FormatReleaseNotes(string.Join(Environment.NewLine, lines[nextLine..end]));
+        }
+        catch
+        {
+            return "";
+        }
     }
 
     public static Version? ParseReleaseVersion(string? tagOrVersion)

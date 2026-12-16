@@ -37,7 +37,7 @@
                     <TextBlock Text="W1SLEY" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
                     <TextBlock Text="  /  EDITION" FontSize="10" Foreground="#7A8090" VerticalAlignment="Center" />
                     <Border Background="#1D1419" BorderBrush="#492331" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="AppVersionText" Text="v0.4.2" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
+                        <TextBlock x:Name="AppVersionText" Text="v0.4.4" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
 
@@ -131,9 +131,9 @@
                                 <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D2;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Mini Benchmark" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
 
-                            <TextBlock Text="OYUN &amp; AĞ" Style="{StaticResource NavigationSectionLabel}" Margin="10,10,0,6" />
+                            <TextBlock Text="PROFİLLER &amp; AĞ" Style="{StaticResource NavigationSectionLabel}" Margin="10,10,0,6" />
                             <RadioButton GroupName="MainNavigation" Tag="4" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7FC;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Oyun Profilleri" VerticalAlignment="Center" /></StackPanel>
+                                <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7FC;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Uygulama Profilleri" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton GroupName="MainNavigation" Tag="8" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
                                 <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE839;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Ağ &amp; DPI Paneli" VerticalAlignment="Center" /></StackPanel>
@@ -189,7 +189,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="Güvenli yapılandırma" FontSize="11.5" FontWeight="SemiBold" />
-                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.2 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
+                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.4 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -984,8 +984,8 @@
                         </Grid>
                     </TabItem>
 
-                    <!-- Tab 4: Oyun Profilleri -->
-                    <TabItem Header="Oyun Profilleri">
+                    <!-- Tab 4: Uygulama Profilleri -->
+                    <TabItem Header="Uygulama Profilleri">
                         <Grid Margin="0,4,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*" /><ColumnDefinition Width="0.8*" /></Grid.ColumnDefinitions>
                             <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
@@ -1025,23 +1025,23 @@
                                     <Grid Grid.Row="2" Margin="0,0,0,9">
                                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="AKTİF PROFİLLER" Style="{StaticResource KickerText}" />
-                                            <TextBlock Text="Otomatik algıla veya W1SLEY içinden başlat" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,2,0,0" />
+                                            <TextBlock Text="AKILLI UYGULAMA PROFİLLERİ" Style="{StaticResource KickerText}" />
+                                            <TextBlock Text="Oyun, yayın, tasarım ve iş uygulamaları için" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,2,0,0" />
                                         </StackPanel>
-                                        <Button Grid.Column="1" Content="Seçilenleri Profil Yap" Click="AddSelectedGamesButton_Click" />
+                                        <Button Grid.Column="1" Content="Seçilen Oyunları Ekle" Click="AddSelectedGamesButton_Click" />
                                     </Grid>
                                     <DataGrid Grid.Row="3" x:Name="ProfilesGrid" IsReadOnly="False" SelectionChanged="ProfilesGrid_SelectionChanged">
                                         <DataGrid.Columns>
                                             <DataGridTemplateColumn Header="" Width="48" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><Image Source="{Binding IconSource, Mode=OneWay}" Width="24" Height="24" Stretch="Uniform" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
                                             <DataGridCheckBoxColumn Header="Açık" Binding="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="55" />
                                             <DataGridTextColumn Header="Profil" Binding="{Binding Name, Mode=OneWay}" Width="*" IsReadOnly="True" />
-                                            <DataGridTextColumn Header="Mod" Binding="{Binding ModeLabel, Mode=OneWay}" Width="140" IsReadOnly="True" />
-                                            <DataGridTextColumn Header="DNS" Binding="{Binding DnsLabel, Mode=OneWay}" Width="90" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Tür" Binding="{Binding ProfileTypeLabel, Mode=OneWay}" Width="118" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Yönetim" Binding="{Binding PolicyLabel, Mode=OneWay}" Width="120" IsReadOnly="True" />
                                         </DataGrid.Columns>
                                     </DataGrid>
                                     <Grid Grid.Row="4" Margin="0,12,0,0">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <CheckBox x:Name="ProfileMonitoringCheckBox" Style="{StaticResource ToggleSwitchStyle}" Content="Profil izleme aktif" IsChecked="True" VerticalAlignment="Center" />
+                                        <CheckBox x:Name="ProfileMonitoringCheckBox" Style="{StaticResource ToggleSwitchStyle}" Content="Uygulama profillerini otomatik uygula" IsChecked="True" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                                             <Button Content="Tepsiye Küçült" Style="{StaticResource CompactButton}" Click="MinimizeToTrayButton_Click" />
                                             <Button Content="Başlat" Click="LaunchProfileButton_Click" Padding="14,7" Margin="7,0,0,0" />
@@ -1061,23 +1061,40 @@
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="PROFİL STÜDYOSU" Style="{StaticResource KickerText}" />
-                                                <TextBlock Text="Oyun davranışını düzenle" FontSize="17" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                                <TextBlock Text="Uygulama davranışını düzenle" FontSize="17" FontWeight="SemiBold" Margin="0,3,0,0" />
                                             </StackPanel>
                                         </Grid>
                                         <TextBlock Text="Profil adı" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
-                                        <TextBox x:Name="ProfileNameBox" Tag="Oyun adı" Margin="0,4,0,10" />
-                                        <TextBlock Text="Oyun .exe dosyası" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                        <TextBox x:Name="ProfileNameBox" Tag="Örn. CS2 Yayın Profili" Margin="0,4,0,10" />
+                                        <TextBlock Text="Kullanım profili" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                        <ComboBox x:Name="ProfileTypeCombo" Margin="0,4,0,10" DisplayMemberPath="Label" SelectedValuePath="Value" SelectionChanged="ProfileTypeCombo_SelectionChanged" />
+                                        <TextBlock Text="Profili etkinleştiren uygulama (.exe)" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
                                         <DockPanel Margin="0,4,0,10">
                                             <Button DockPanel.Dock="Right" Content="Seç" Click="BrowseGameButton_Click" Padding="13,7" Margin="7,0,0,0" />
-                                            <TextBox x:Name="ProfilePathBox" Tag="C:\...\game.exe" />
+                                            <TextBox x:Name="ProfilePathBox" Tag="C:\...\uygulama.exe" />
                                         </DockPanel>
-                                        <TextBlock Text="Güç modu" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
-                                        <ComboBox x:Name="ProfileModeCombo" Margin="0,4,0,10" DisplayMemberPath="Label" SelectedValuePath="Value" />
-                                        <TextBlock Text="Oyun DNS profili" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
-                                        <ComboBox x:Name="ProfileDnsCombo" Margin="0,4,0,10" DisplayMemberPath="Label" SelectedValuePath="Value" />
-                                        <TextBlock Text="Oyun sırasında kapatılacaklar" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
-                                        <TextBox x:Name="ProfileBackgroundBox" Tag="Widgets,OneDrive,ms-teams" Margin="0,4,0,10" TextWrapping="Wrap" Height="56" />
-                                        <CheckBox x:Name="ProfileRestoreCheckBox" Style="{StaticResource ToggleSwitchStyle}" Content="Oyun kapanınca uygulamaları yeniden aç" IsChecked="True" />
+                                        <CheckBox x:Name="ProfilePriorityPolicyCheckBox" Style="{StaticResource ToggleSwitchStyle}"
+                                                  Content="Geçici işlem önceliği kullan (önerilen)" IsChecked="True"
+                                                  Checked="ProfilePolicyMode_Changed" Unchecked="ProfilePolicyMode_Changed" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="ProfilePolicyHintText" Text="Yalnızca işlem önceliği değişir. Uygulamalar kapatılmaz; Koru listesi her zaman önce gelir."
+                                                   Foreground="{StaticResource SuccessBrush}" FontSize="10.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                        <StackPanel x:Name="PriorityPolicyFieldsPanel">
+                                            <TextBlock Text="Öncelik verilecek işlemler" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                            <TextBox x:Name="ProfilePriorityProcessesBox" Tag="cs2, blender, premiere" Margin="0,4,0,9" TextWrapping="Wrap" Height="48" />
+                                            <TextBlock Text="Boş bırakılırsa tetikleyici öne alınır; Koru listesinden biri çalışırken Normal öncelikte tutulur." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,-5,0,9" />
+                                            <TextBlock Text="Koru • önceliği değiştirilmez" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                            <TextBox x:Name="ProfileProtectedProcessesBox" Tag="obs64, Discord, Voicemeeter" Margin="0,4,0,9" TextWrapping="Wrap" Height="48" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="ProfileBackgroundLabelText" Text="Arka planda önceliği düşürülecekler" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                        <TextBox x:Name="ProfileBackgroundBox" Tag="İsteğe bağlı: Widgets, OneDrive" Margin="0,4,0,10" TextWrapping="Wrap" Height="48" />
+                                        <TextBlock x:Name="ProfileBackgroundHintText" Text="Yalnızca yazdığın uygulamalar Below Normal olur; sistem süreçleri korunur." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,-5,0,9" />
+                                        <StackPanel x:Name="LegacyProfileSettingsPanel">
+                                            <TextBlock Text="Güç modu" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                            <ComboBox x:Name="ProfileModeCombo" Margin="0,4,0,9" DisplayMemberPath="Label" SelectedValuePath="Value" />
+                                            <TextBlock Text="Oyun DNS profili" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                            <ComboBox x:Name="ProfileDnsCombo" Margin="0,4,0,9" DisplayMemberPath="Label" SelectedValuePath="Value" />
+                                            <CheckBox x:Name="ProfileRestoreCheckBox" Style="{StaticResource ToggleSwitchStyle}" Content="Kapanan uygulamaları oturum sonunda yeniden aç" IsChecked="True" />
+                                        </StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                                             <Button Content="Yeni Profil" Style="{StaticResource SecondaryButton}" Click="NewProfileButton_Click" Margin="0,0,8,0" />
                                             <Button Content="Kaydet" Click="SaveProfileButton_Click" />
@@ -1734,7 +1751,7 @@
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Text="MEVCUT SÜRÜM" Style="{StaticResource KickerText}" />
-                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.2" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
+                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.4" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="6,0">

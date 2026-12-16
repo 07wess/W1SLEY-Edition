@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.4.2"
+  #define MyAppVersion "0.4.4"
 #endif
 
 #define MyAppName "W1SLEY Edition"

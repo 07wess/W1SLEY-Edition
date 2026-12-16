@@ -1,6 +1,6 @@
 # W1SLEY Edition
 
-W1SLEY Edition, Windows 11 için açık kaynaklı bir performans ve oyun merkezi uygulamasıdır. Fişe takılı kullanımda işlemci boost davranışını yönetir, oyun profilleri oluşturur, sistem sağlığını izler ve desteklenen değişiklikleri geri alma günlüğünde saklar. Pil güç değerlerine dokunmaz.
+W1SLEY Edition, Windows 11 için açık kaynaklı bir performans ve sistem yönetimi uygulamasıdır. Oyun, yayın, tasarım/render ve iş profillerini uygulama bazında yönetir; sistem sağlığını izler ve desteklenen değişiklikleri geri alma günlüğünde saklar. Pil güç değerlerine dokunmaz.
 
 Sürümler arasındaki değişiklikler için [CHANGELOG.md](CHANGELOG.md) dosyasına bakın.
 
@@ -22,7 +22,8 @@ Sürümler arasındaki değişiklikler için [CHANGELOG.md](CHANGELOG.md) dosyas
 - Üç doğrulanan işlemci boost modu
 - Windows Optimize modülü ve Akıllı Otomatik RAM Bekçisi
 - Uygulama içi otomatik güncelleme bildirimi, sürüm notları ve SHA-256 doğrulamalı tek tıkla güncelleme (Setup & Portable)
-- Oyun keşfi, oyun profilleri ve oyun başlatıcı
+- Oyun keşfi ve oyun, yayın, tasarım/render, iş/toplantı ve özel uygulama profilleri
+- Geçici işlem öncelikleri, korunan uygulama listesi ve kapanışta özgün öncelikleri geri yükleme
 - Oyun kapanınca güç modu, DNS ve kapatılan uygulamaları geri yükleme
 - Güvenli veya açık uyarılı zorla RAM bakımı
 - Başlangıç yöneticisi ve kontrollü Windows uygulama temizleyicisi
@@ -59,13 +60,13 @@ dotnet build .\W1sleyEdition.csproj -c Release
 Self-contained yayın ve ZIP üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.2
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.4
 ```
 
 Inno Setup kurucusunu da üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.2 -BuildInstaller
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.4 -BuildInstaller
 ```
 
 ## Güvenlik ve gizlilik

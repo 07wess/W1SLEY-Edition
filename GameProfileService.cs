@@ -15,14 +15,18 @@ public sealed class GameProfileService(
     private readonly ActionLogger _logger = logger;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
+    private readonly Dictionary<ProcessIdentity, ProcessPriorityClass> _originalPriorities = [];
+    private readonly Dictionary<string, GameProfile> _activePriorityProfiles = new(StringComparer.OrdinalIgnoreCase);
     private ActiveSession? _active;
 
-    public bool IsActive => _active is not null;
-    public string ActiveProfileName => _active?.Profile.Name ?? "";
+    public bool IsActive => _active is not null || _activePriorityProfiles.Count > 0;
+    public string ActiveProfileName => _active?.Profile.Name
+        ?? string.Join(", ", _activePriorityProfiles.Values.Select(profile => profile.Name));
     public event EventHandler<GameSessionChangedEventArgs>? SessionChanged;
 
     public IReadOnlyList<GameProfile> Load()
     {
+        RestorePersistedPriorities();
         if (!File.Exists(AppPaths.ProfilesPath)) return [];
         try
         {
@@ -31,6 +35,7 @@ public sealed class GameProfileService(
             {
                 if (profile.Mode is not (PowerMode.AggressivePerformance or PowerMode.FullPerformance or PowerMode.StablePerformance))
                     profile.Mode = PowerMode.StablePerformance;
+                if (!Enum.IsDefined(profile.ProfileType)) profile.ProfileType = WorkloadProfileType.Game;
             }
             return profiles;
         }
@@ -49,11 +54,13 @@ public sealed class GameProfileService(
         try
         {
             ValidateProfile(profile);
+            if (profile.UsePriorityPolicy)
+                return await LaunchPriorityProfileAsync(profile);
             if (_active is not null) throw new InvalidOperationException($"Önce aktif '{_active.Profile.Name}' oturumunun bitmesini bekle.");
+            if (_activePriorityProfiles.Count > 0)
+                throw new InvalidOperationException("Önce etkin uygulama profilinin bitmesini bekle.");
 
-            var processName = Path.GetFileNameWithoutExtension(profile.ExecutablePath);
-            Process? existing = null;
-            try { existing = Process.GetProcessesByName(processName).FirstOrDefault(); } catch { }
+            using var existing = FindTriggerProcess(profile);
             if (existing is not null)
             {
                 await BeginSessionAsync(profile, existing, "W1SLEY başlatıcısı mevcut oyuna bağlandı");
@@ -75,24 +82,33 @@ public sealed class GameProfileService(
             {
                 if (!IsRunning(_active.ProcessId))
                 {
-                    var name = _active.Profile.Name;
                     await EndSessionInternalAsync();
-                    return $"{name} kapandı; güç, DNS ve uygulama durumu geri yüklendi.";
                 }
-                return null;
             }
 
-            foreach (var profile in profiles.Where(profile => profile.Enabled && File.Exists(profile.ExecutablePath)))
+            if (_active is null && _activePriorityProfiles.Count == 0)
             {
-                if (profile.Mode == PowerMode.AggressivePerformance && !profile.RiskAcknowledged)
-                    continue;
-                var processName = Path.GetFileNameWithoutExtension(profile.ExecutablePath);
-                Process? process = null;
-                try { process = Process.GetProcessesByName(processName).FirstOrDefault(); } catch { }
-                if (process is null) continue;
-                await BeginSessionAsync(profile, process, "Otomatik algılandı");
-                return $"{profile.Name} algılandı; oyun profili uygulandı.";
+                foreach (var profile in profiles.Where(profile => profile.Enabled && !profile.UsePriorityPolicy && File.Exists(profile.ExecutablePath)))
+                {
+                    if (profile.Mode == PowerMode.AggressivePerformance && !profile.RiskAcknowledged)
+                        continue;
+                    using var process = FindTriggerProcess(profile);
+                    if (process is null) continue;
+                    await BeginSessionAsync(profile, process, "Otomatik algılandı");
+                    break;
+                }
             }
+
+            string? changedProfiles = null;
+            if (_active is null)
+            {
+                var policyProfiles = profiles
+                    .Where(profile => profile.Enabled && profile.UsePriorityPolicy && File.Exists(profile.ExecutablePath))
+                    .ToList();
+                changedProfiles = UpdateActivePriorityProfiles(policyProfiles);
+                ReconcileManagedPriorities();
+            }
+            if (changedProfiles is not null) return changedProfiles;
             return null;
         }
         finally { _sessionGate.Release(); }
@@ -101,8 +117,325 @@ public sealed class GameProfileService(
     public async Task StopAsync()
     {
         await _sessionGate.WaitAsync();
-        try { await EndSessionInternalAsync(); }
+        try
+        {
+            await EndSessionInternalAsync();
+            var stoppedProfiles = _activePriorityProfiles.Values.ToList();
+            _activePriorityProfiles.Clear();
+            ReconcileManagedPriorities();
+            foreach (var profile in stoppedProfiles)
+            {
+                SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(false, profile.Name,
+                    profile.ProfileTypeLabel, $"{profile.Name} profili durduruldu; değiştirilen işlem öncelikleri geri yüklendi."));
+            }
+        }
         finally { _sessionGate.Release(); }
+    }
+
+    private async Task<string> LaunchPriorityProfileAsync(GameProfile profile)
+    {
+        if (_active is not null)
+            throw new InvalidOperationException($"Önce aktif '{_active.Profile.Name}' oturumunun bitmesini bekle.");
+        if (_activePriorityProfiles.ContainsKey(profile.Id))
+            return $"{profile.Name} profili zaten etkin.";
+
+        using var existing = FindTriggerProcess(profile);
+        Process? started = null;
+        try
+        {
+            if (existing is null)
+            {
+                started = Process.Start(new ProcessStartInfo
+                {
+                    FileName = profile.ExecutablePath,
+                    WorkingDirectory = Path.GetDirectoryName(profile.ExecutablePath) ?? AppContext.BaseDirectory,
+                    UseShellExecute = true
+                });
+                if (started is null) throw new InvalidOperationException("Uygulama başlatılamadı.");
+                await Task.Delay(350);
+                if (started.HasExited) throw new InvalidOperationException("Uygulama başlatıldıktan hemen sonra kapandı.");
+            }
+
+            _activePriorityProfiles[profile.Id] = profile;
+            ReconcileManagedPriorities();
+            var detail = BuildPriorityPolicyDetail(profile);
+            await _logger.LogAsync(new ActionLogEntry
+            {
+                Action = "Uygulama profili başladı",
+                Detail = $"{profile.Name} ({profile.ProfileTypeLabel}); {detail}",
+                Success = true
+            });
+            SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(true, profile.Name,
+                profile.ProfileTypeLabel, detail));
+            return existing is null
+                ? $"{profile.Name} profili açıldı; işlem öncelikleri dengeleniyor."
+                : $"{profile.Name} zaten açıktı; profil mevcut uygulamaya bağlandı.";
+        }
+        catch
+        {
+            _activePriorityProfiles.Remove(profile.Id);
+            ReconcileManagedPriorities();
+            throw;
+        }
+        finally { started?.Dispose(); }
+    }
+
+    private string? UpdateActivePriorityProfiles(IReadOnlyList<GameProfile> profiles)
+    {
+        string? status = null;
+        var profilesById = profiles.ToDictionary(profile => profile.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var existing in _activePriorityProfiles.Keys.ToList())
+        {
+            if (profilesById.TryGetValue(existing, out var latest) && HasRunningTrigger(latest))
+            {
+                _activePriorityProfiles[existing] = latest;
+                continue;
+            }
+
+            var ended = _activePriorityProfiles[existing];
+            _activePriorityProfiles.Remove(existing);
+            var detail = $"{ended.Name} kapandı; değiştirilen işlem öncelikleri geri yüklendi.";
+            _ = _logger.LogAsync(new ActionLogEntry { Action = "Uygulama profili bitti", Detail = detail, Success = true });
+            SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(false, ended.Name,
+                ended.ProfileTypeLabel, detail));
+            status = detail;
+        }
+
+        foreach (var profile in profiles)
+        {
+            if (_activePriorityProfiles.ContainsKey(profile.Id) || !HasRunningTrigger(profile)) continue;
+            _activePriorityProfiles[profile.Id] = profile;
+            var detail = BuildPriorityPolicyDetail(profile);
+            _ = _logger.LogAsync(new ActionLogEntry
+            {
+                Action = "Uygulama profili başladı",
+                Detail = $"{profile.Name} ({profile.ProfileTypeLabel}); {detail}",
+                Success = true
+            });
+            SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(true, profile.Name,
+                profile.ProfileTypeLabel, detail));
+            status = $"{profile.Name} profili algılandı; işlem öncelikleri dengeleniyor.";
+        }
+
+        return status;
+    }
+
+    private void ReconcileManagedPriorities()
+    {
+        if (_active is not null) return;
+        var activeProfiles = _active is null ? _activePriorityProfiles.Values.ToList() : [];
+        var priorityNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var protectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var balancingProtectedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var backgroundNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var trackedProcessIds = _originalPriorities.Keys.Select(key => key.ProcessId).ToHashSet();
+        foreach (var profile in activeProfiles)
+        {
+            foreach (var name in ParseProcessNames(profile.PriorityProcesses)) priorityNames.Add(name);
+            var triggerName = Path.GetFileNameWithoutExtension(profile.ExecutablePath);
+            if (!string.IsNullOrWhiteSpace(triggerName)) priorityNames.Add(triggerName);
+            foreach (var name in ParseProcessNames(profile.ProtectedProcesses)) protectedNames.Add(name);
+            if (profile.ProfileType != WorkloadProfileType.Game)
+                foreach (var name in ParseProcessNames(profile.ProtectedProcesses)) balancingProtectedNames.Add(name);
+            foreach (var name in ParseProcessNames(profile.BackgroundProcesses)) backgroundNames.Add(name);
+        }
+
+        var seen = new HashSet<ProcessIdentity>();
+        var processes = Process.GetProcesses();
+        var runningNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in processes)
+        {
+            try { if (!process.HasExited) runningNames.Add(process.ProcessName); }
+            catch { }
+        }
+        var protectedWorkloadIsRunning = balancingProtectedNames.Any(runningNames.Contains);
+
+        foreach (var process in processes)
+        {
+            try
+            {
+                if (process.Id == Environment.ProcessId || process.HasExited) continue;
+                var name = process.ProcessName;
+                var isConfigured = priorityNames.Contains(name) || protectedNames.Contains(name) ||
+                    backgroundNames.Contains(name) || trackedProcessIds.Contains(process.Id);
+                if (!isConfigured) continue;
+                var identity = GetProcessIdentity(process);
+                if (identity is null) continue;
+                var hasSnapshot = _originalPriorities.TryGetValue(identity.Value, out var originalPriority);
+
+                if (ProcessOptimizationService.IsProtected(name))
+                {
+                    if (hasSnapshot) RestoreProcessPriority(process, identity.Value, originalPriority);
+                    continue;
+                }
+
+                if (protectedNames.Contains(name))
+                {
+                    if (hasSnapshot) RestoreProcessPriority(process, identity.Value, originalPriority);
+                    continue;
+                }
+
+                ProcessPriorityClass? desired = null;
+                if (priorityNames.Contains(name))
+                    desired = protectedWorkloadIsRunning ? ProcessPriorityClass.Normal : ProcessPriorityClass.AboveNormal;
+                else if (backgroundNames.Contains(name)) desired = ProcessPriorityClass.BelowNormal;
+
+                if (desired is null)
+                {
+                    if (hasSnapshot) RestoreProcessPriority(process, identity.Value, originalPriority);
+                    continue;
+                }
+
+                seen.Add(identity.Value);
+                if (!hasSnapshot)
+                {
+                    try
+                    {
+                        originalPriority = process.PriorityClass;
+                        _originalPriorities[identity.Value] = originalPriority;
+                        hasSnapshot = true;
+                        PersistPriorityBackups();
+                    }
+                    catch { continue; }
+                }
+
+                if (originalPriority is ProcessPriorityClass.High or ProcessPriorityClass.RealTime) continue;
+                try
+                {
+                    if (process.PriorityClass != desired.Value) process.PriorityClass = desired.Value;
+                }
+                catch { }
+            }
+            catch { }
+            finally { process.Dispose(); }
+        }
+
+        var staleKeys = _originalPriorities.Keys.Where(key => !seen.Contains(key)).ToList();
+        foreach (var stale in staleKeys)
+            _originalPriorities.Remove(stale);
+        if (staleKeys.Count > 0) PersistPriorityBackups();
+    }
+
+    private void RestoreProcessPriority(Process process, ProcessIdentity identity, ProcessPriorityClass originalPriority)
+    {
+        try
+        {
+            if (!process.HasExited && process.PriorityClass != originalPriority)
+                process.PriorityClass = originalPriority;
+        }
+        catch { }
+        _originalPriorities.Remove(identity);
+        PersistPriorityBackups();
+    }
+
+    private void RestorePersistedPriorities()
+    {
+        try
+        {
+            if (!File.Exists(AppPaths.ProcessPriorityBackupPath)) return;
+            var entries = JsonSerializer.Deserialize<List<PriorityBackupEntry>>(
+                File.ReadAllText(AppPaths.ProcessPriorityBackupPath)) ?? [];
+            var pending = new List<PriorityBackupEntry>();
+            foreach (var entry in entries)
+            {
+                Process process;
+                try
+                {
+                    process = Process.GetProcessById(entry.ProcessId);
+                }
+                catch { continue; }
+
+                using (process)
+                {
+                    try
+                    {
+                        if (process.HasExited || process.StartTime.ToUniversalTime().Ticks != entry.StartTimeTicks) continue;
+                        if (process.PriorityClass != entry.OriginalPriority)
+                            process.PriorityClass = entry.OriginalPriority;
+                    }
+                    catch { pending.Add(entry); }
+                }
+            }
+
+            WritePriorityBackups(pending);
+        }
+        catch { }
+    }
+
+    private void PersistPriorityBackups() => WritePriorityBackups(_originalPriorities
+        .Select(pair => new PriorityBackupEntry(pair.Key.ProcessId, pair.Key.StartTimeTicks, pair.Value))
+        .ToList());
+
+    private static void WritePriorityBackups(IReadOnlyCollection<PriorityBackupEntry> entries)
+    {
+        try
+        {
+            if (entries.Count == 0)
+            {
+                if (File.Exists(AppPaths.ProcessPriorityBackupPath)) File.Delete(AppPaths.ProcessPriorityBackupPath);
+                return;
+            }
+
+            AppPaths.EnsureCreated();
+            var temporaryPath = AppPaths.ProcessPriorityBackupPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(entries));
+            File.Move(temporaryPath, AppPaths.ProcessPriorityBackupPath, true);
+        }
+        catch { }
+    }
+
+    private static IEnumerable<string> ParseProcessNames(string? names) =>
+        (names ?? "").Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(name => Path.GetFileNameWithoutExtension(name.Trim()))
+            .Where(name => !string.IsNullOrWhiteSpace(name));
+
+    private static string BuildPriorityPolicyDetail(GameProfile profile) =>
+        $"Öncelik: {string.Join(", ", ParseProcessNames(profile.PriorityProcesses).DefaultIfEmpty(Path.GetFileNameWithoutExtension(profile.ExecutablePath)))}; " +
+        $"korunan: {string.Join(", ", ParseProcessNames(profile.ProtectedProcesses).DefaultIfEmpty("yok"))}; " +
+        $"arka plan: {string.Join(", ", ParseProcessNames(profile.BackgroundProcesses).DefaultIfEmpty("yok"))}. Yalnızca geçici işlem öncelikleri değiştirilir.";
+
+    private static bool HasRunningTrigger(GameProfile profile)
+    {
+        using var process = FindTriggerProcess(profile);
+        return process is not null;
+    }
+
+    private static Process? FindTriggerProcess(GameProfile profile)
+    {
+        var processName = Path.GetFileNameWithoutExtension(profile.ExecutablePath);
+        if (string.IsNullOrWhiteSpace(processName)) return null;
+        Process[] candidates;
+        try { candidates = Process.GetProcessesByName(processName); }
+        catch { return null; }
+
+        var expectedPath = Path.GetFullPath(profile.ExecutablePath);
+        Process? match = null;
+        foreach (var process in candidates)
+        {
+            if (match is not null)
+            {
+                process.Dispose();
+                continue;
+            }
+            try
+            {
+                if (process.HasExited) continue;
+                string? actualPath = null;
+                try { actualPath = process.MainModule?.FileName; } catch { }
+                if (string.IsNullOrWhiteSpace(actualPath) || Path.GetFullPath(actualPath).Equals(expectedPath, StringComparison.OrdinalIgnoreCase))
+                    match = process;
+            }
+            catch { }
+            if (!ReferenceEquals(match, process)) process.Dispose();
+        }
+
+        return match;
+    }
+
+    private static ProcessIdentity? GetProcessIdentity(Process process)
+    {
+        try { return new ProcessIdentity(process.Id, process.StartTime.ToUniversalTime().Ticks); }
+        catch { return null; }
     }
 
     private async Task BeginSessionAsync(GameProfile profile, Process? existingProcess, string source)
@@ -112,6 +445,8 @@ public sealed class GameProfileService(
         string? dnsSnapshot = null;
         List<(string Name, string Path)> closedApps = [];
         var powerApplied = false;
+        ProcessPriorityClass? previousGamePriority = null;
+        int? gameProcessId = null;
 
         try
         {
@@ -139,17 +474,33 @@ public sealed class GameProfileService(
             if (gameProcess is null) throw new InvalidOperationException("Oyun işlemi başlatılamadı.");
             await Task.Delay(350);
             if (gameProcess.HasExited) throw new InvalidOperationException("Oyun işlemi başlatıldıktan hemen sonra kapandı.");
-            try { gameProcess.PriorityClass = ProcessPriorityClass.High; } catch { }
-            var gameProcessId = gameProcess.Id;
+            try
+            {
+                previousGamePriority = gameProcess.PriorityClass;
+                gameProcess.PriorityClass = ProcessPriorityClass.High;
+            }
+            catch { }
+            var processId = gameProcess.Id;
+            gameProcessId = processId;
             gameProcess.Dispose();
 
-            _active = new ActiveSession(profile, gameProcessId, previousState, dnsSnapshot, closedApps, DateTimeOffset.Now);
+            _active = new ActiveSession(profile, processId, previousGamePriority, previousState, dnsSnapshot, closedApps, DateTimeOffset.Now);
             var detail = $"{source}; {PowerModeService.Label(profile.Mode)}; DNS: {profile.DnsLabel}; {optimization.Closed} uygulama kapatıldı";
             await _logger.LogAsync(new ActionLogEntry { Action = "Oyun oturumu başladı", Detail = $"{profile.Name}; {detail}", Success = true });
             SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(true, profile.Name, PowerModeService.Label(profile.Mode), detail));
         }
         catch (Exception ex)
         {
+            if (gameProcessId is { } launchedProcessId && previousGamePriority is { } originalPriority)
+            {
+                try
+                {
+                    using var gameProcess = Process.GetProcessById(launchedProcessId);
+                    if (!gameProcess.HasExited && gameProcess.PriorityClass != originalPriority)
+                        gameProcess.PriorityClass = originalPriority;
+                }
+                catch { }
+            }
             if (dnsSnapshot is not null) try { await _network.RestoreDnsStateAsync(dnsSnapshot); } catch { }
             if (powerApplied) try { await _powerModes.RestoreStateAsync(previousState); } catch { }
             if (profile.RestoreClosedApps) RestoreApplications(closedApps);
@@ -176,6 +527,17 @@ public sealed class GameProfileService(
         }
         try { await _powerModes.RestoreStateAsync(session.PreviousPowerState); }
         catch (Exception ex) { errors.Add("Güç modu: " + ex.Message); }
+
+        if (session.PreviousGamePriority is { } previousPriority)
+        {
+            try
+            {
+                using var gameProcess = Process.GetProcessById(session.ProcessId);
+                if (!gameProcess.HasExited && gameProcess.PriorityClass != previousPriority)
+                    gameProcess.PriorityClass = previousPriority;
+            }
+            catch (Exception ex) { errors.Add("Uygulama önceliği: " + ex.Message); }
+        }
 
         if (session.Profile.RestoreClosedApps) RestoreApplications(session.ClosedApps);
         var duration = DateTimeOffset.Now - session.StartedAt;
@@ -204,7 +566,7 @@ public sealed class GameProfileService(
     private static void ValidateProfile(GameProfile profile)
     {
         if (!File.Exists(profile.ExecutablePath)) throw new FileNotFoundException("Oyun .exe dosyası bulunamadı.", profile.ExecutablePath);
-        if (profile.Mode == PowerMode.AggressivePerformance && !profile.RiskAcknowledged)
+        if (!profile.UsePriorityPolicy && profile.Mode == PowerMode.AggressivePerformance && !profile.RiskAcknowledged)
             throw new InvalidOperationException("Agresif Performans profili yeniden kaydedilip onaylanmadan çalıştırılamaz.");
     }
 
@@ -225,10 +587,14 @@ public sealed class GameProfileService(
     private sealed record ActiveSession(
         GameProfile Profile,
         int ProcessId,
+        ProcessPriorityClass? PreviousGamePriority,
         PowerStateSnapshot PreviousPowerState,
         string? DnsSnapshot,
         List<(string Name, string Path)> ClosedApps,
         DateTimeOffset StartedAt);
+
+    private readonly record struct ProcessIdentity(int ProcessId, long StartTimeTicks);
+    private sealed record PriorityBackupEntry(int ProcessId, long StartTimeTicks, ProcessPriorityClass OriginalPriority);
 }
 
 public sealed class GameSessionChangedEventArgs(bool started, string profileName, string modeLabel, string detail) : EventArgs

@@ -24,6 +24,15 @@ public enum GameDnsMode
     Automatic = 3
 }
 
+public enum WorkloadProfileType
+{
+    Game = 0,
+    Stream = 1,
+    Design = 2,
+    Work = 3,
+    Custom = 4
+}
+
 public sealed class ProcessItem : INotifyPropertyChanged
 {
     private bool _isSelected;
@@ -85,6 +94,10 @@ public sealed class GameProfile : INotifyPropertyChanged
     public string Name { get; set; } = "Yeni Oyun";
     public string ExecutablePath { get; set; } = "";
     public string IconPath { get; set; } = "";
+    public WorkloadProfileType ProfileType { get; set; } = WorkloadProfileType.Game;
+    public bool UsePriorityPolicy { get; set; }
+    public string PriorityProcesses { get; set; } = "";
+    public string ProtectedProcesses { get; set; } = "";
     public PowerMode Mode { get; set; } = PowerMode.StablePerformance;
     public bool RiskAcknowledged { get; set; }
     public GameDnsMode DnsMode { get; set; } = GameDnsMode.Unchanged;
@@ -105,6 +118,19 @@ public sealed class GameProfile : INotifyPropertyChanged
         PowerMode.StablePerformance => "Kararlı Performans",
         _ => "Özel Güç Ayarı"
     };
+
+    [JsonIgnore]
+    public string ProfileTypeLabel => ProfileType switch
+    {
+        WorkloadProfileType.Stream => "Yayın",
+        WorkloadProfileType.Design => "Tasarım / Render",
+        WorkloadProfileType.Work => "İş / Toplantı",
+        WorkloadProfileType.Custom => "Özel",
+        _ => "Oyun"
+    };
+
+    [JsonIgnore]
+    public string PolicyLabel => UsePriorityPolicy ? "Süreç dengesi" : "Klasik sistem";
 
     [JsonIgnore]
     public string DnsLabel => DnsMode switch

@@ -7,9 +7,11 @@ namespace W1sleyEdition;
 public partial class App : System.Windows.Application
 {
     private Mutex? _singleInstanceMutex;
+    public bool HadCompletedSetupAtLaunch { get; private set; }
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        HadCompletedSetupAtLaunch = File.Exists(AppPaths.SetupCompletedPath);
         AppPaths.EnsureCreated();
         if (e.Args.Any(arg => arg.Equals("--recover-safe", StringComparison.OrdinalIgnoreCase)))
         {
