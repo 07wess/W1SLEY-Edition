@@ -102,6 +102,9 @@ public sealed class GameProfile : INotifyPropertyChanged
     public bool RiskAcknowledged { get; set; }
     public GameDnsMode DnsMode { get; set; } = GameDnsMode.Unchanged;
     public string BackgroundProcesses { get; set; } = "Widgets,OneDrive,ms-teams,PhoneExperienceHost";
+    public int Cs2MaxMatchmakingPing { get; set; }
+    public bool LimitBackgroundUpload { get; set; }
+    public int BackgroundUploadLimitMbps { get; set; } = 3;
     public bool RestoreClosedApps { get; set; } = true;
 
     public bool Enabled

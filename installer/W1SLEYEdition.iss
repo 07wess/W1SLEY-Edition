@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.4.4"
+  #define MyAppVersion "0.4.8"
 #endif
 
 #define MyAppName "W1SLEY Edition"
@@ -15,7 +15,7 @@ DefaultDirName={autopf}\W1SLEY Edition
 DefaultGroupName=W1SLEY Edition
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
-OutputDir=..\artifacts\installer
+OutputDir=..\artifacts\v{#MyAppVersion}\installer
 OutputBaseFilename=W1SLEY-Edition-Setup-x64
 SetupIconFile=..\Assets\w1sley.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
@@ -37,7 +37,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Masaüstü kısayolu oluştur"; GroupDescription: "Ek görevler:"; Flags: unchecked
 
 [Files]
-Source: "..\artifacts\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\artifacts\v{#MyAppVersion}\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\W1SLEY Edition"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"

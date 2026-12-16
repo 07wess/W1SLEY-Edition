@@ -39,6 +39,11 @@ public sealed class UndoService(PowerModeService powerModes, StartupManagerServi
                     !await _network.RestoreDnsStateAsync(dnsSnapshot))
                     throw new InvalidOperationException("DNS ayarı yedeği geri yüklenemedi.");
                 break;
+            case "cs2-match-ping":
+                if (!entry.UndoData.TryGetValue("snapshot", out var cs2Snapshot) ||
+                    !await _network.RestoreCs2ConfigAsync(cs2Snapshot))
+                    throw new InvalidOperationException("CS2 ayar dosyasının önceki hâli geri yüklenemedi.");
+                break;
             default:
                 throw new InvalidOperationException("Bu işlem için geri alma yöntemi bulunamadı.");
         }

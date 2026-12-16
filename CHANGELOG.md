@@ -1,5 +1,30 @@
 # Değişiklik Günlüğü
 
+## v0.4.8
+
+- CS2'nin kendi SDR POP ölçümü tek tıkla başlatılıyor; en düşük ölçülen değere 10 ms pay eklenerek eşleştirme sınırı öneriliyor.
+- CS2 açıkken ayar dosyasına dokunulmuyor; ölçüm sonucu kalıcı kuyruğa alınıyor ve oyun kapandıktan sonra önceki değeri geri alma kaydıyla güncelleniyor.
+- Otomatik ölçüm CS2 uygulama profillerine de kaydediliyor; profil başlatıcısı sonraki açılışta aynı sınırı uyguluyor.
+- Modem/ağ geçidi ile genel internet RTT, oynama ve paket kaybı ayrı ölçülüyor; sonuçlar maç içi ping olarak sunulmuyor.
+
+## v0.4.7
+
+- Tek Tıkla Oyun Modu ve oyun profili kartları korunarak Yayın, Tasarım / Render, İş / Toplantı ve Özel kullanım kartları Ana Panel'e eklendi.
+- Kullanım kartları ilgili türle yeni profil oluşturucuyu açıyor; kaydedilmiş genel profiller Ana Panel'den doğrudan başlatılabiliyor.
+
+## v0.4.6
+
+- Ana panelde kayıtlı oyun profilleri ayrı oyun kartları olarak gösteriliyor; var olan Tek Tıkla Oyun Modu korunuyor.
+- NVIDIA ekran kartı sıcaklığı ondalıklı sürücü değerinden doğru okunuyor.
+- CPU sıcaklığı, mevcutsa Windows sıcaklık probundan veya önceden kurulu donanım izleme sağlayıcısından okunuyor; sensör verisi yoksa durum açıkça belirtiliyor.
+
+## v0.4.5
+
+- CS2 için eşleştirme ping sınırı eklendi; seçilen değerin üzerindeki sunucu bölgeleri arama dışında bırakılabiliyor.
+- Oyun profillerine CS2 ping sınırı ve seçilen arka plan uygulamalarının giden ağ trafiği için geçici Windows QoS sınırı eklendi.
+- Oyun ve koruma listesi QoS sınırının dışında tutuluyor; profil kapanınca geçici ağ politikaları kaldırılıyor.
+- Ağ paneli TCP ayarının UDP oyun ping'ini düşürmediğini ve DNS'in maç içi ping'i etkilemediğini açıkça belirtiyor.
+
 ## v0.4.4
 
 - Uygulama profilleri Oyun, Yayın, Tasarım / Render, İş / Toplantı ve Özel kullanım türlerini destekliyor.

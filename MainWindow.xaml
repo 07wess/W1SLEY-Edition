@@ -37,7 +37,7 @@
                     <TextBlock Text="W1SLEY" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
                     <TextBlock Text="  /  EDITION" FontSize="10" Foreground="#7A8090" VerticalAlignment="Center" />
                     <Border Background="#1D1419" BorderBrush="#492331" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="AppVersionText" Text="v0.4.4" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
+                        <TextBlock x:Name="AppVersionText" Text="v0.4.8" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
 
@@ -189,7 +189,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="Güvenli yapılandırma" FontSize="11.5" FontWeight="SemiBold" />
-                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.4 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
+                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.8 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -590,6 +590,138 @@
                                         </Grid>
                                     </Border>
                                 </Grid>
+
+                                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,8">
+                                    <Grid>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="OYUN MODLARI" Style="{StaticResource KickerText}" Foreground="#D78FA3" />
+                                                <TextBlock Text="Oyun kartların" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Oyunları düzenle" Style="{StaticResource CompactButton}" Click="GoToProfilesTab_Click" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <Grid Grid.Row="1">
+                                            <TextBlock x:Name="DashboardGameProfilesEmptyText" Text="Oyun profilin eklendiğinde kartları burada görünür. Oyun Profilleri sayfasından oyunlarını tara ve mod olarak ekle." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" />
+                                            <ScrollViewer x:Name="DashboardGameProfilesScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                                                <ItemsControl x:Name="DashboardGameProfilesList">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Width="196" MinHeight="118" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
+                                                                <Grid>
+                                                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="34" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#1B202B" BorderBrush="#343C4C" BorderThickness="1">
+                                                                            <Image Source="{Binding IconSource, Mode=OneWay}" Width="20" Height="20" Stretch="Uniform" />
+                                                                        </Border>
+                                                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Text="{Binding ModeLabel}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,2,0,0" />
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                    <TextBlock Grid.Row="1" Text="{Binding ProfileTypeLabel}" Foreground="#D78FA3" FontSize="10" Margin="0,8,0,7" VerticalAlignment="Center" />
+                                                                    <Button Grid.Row="2" Content="Bu modla başlat" Click="DashboardGameProfile_Click" Padding="9,6" HorizontalAlignment="Stretch" FontSize="11" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}" Margin="0,8,0,8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="GENEL KULLANIM MODLARI" Style="{StaticResource KickerText}" Foreground="{StaticResource CyanBrush}" />
+                                                <TextBlock Text="Yayın, tasarım ve iş akışına göre" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Profilleri düzenle" Style="{StaticResource CompactButton}" Click="GoToProfilesTab_Click" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                        <TextBlock Text="YAYIN" Foreground="#D78FA3" Style="{StaticResource KickerText}" />
+                                                        <TextBlock Grid.Row="1" Text="OBS, ses ve sohbet uygulamalarını korumaya göre hazırla." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
+                                                        <Button Grid.Row="2" Content="Yayın profili oluştur" Tag="Stream" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
+                                                    </Grid>
+                                                </Border>
+                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                        <TextBlock Text="TASARIM / RENDER" Foreground="{StaticResource CyanBrush}" Style="{StaticResource KickerText}" />
+                                                        <TextBlock Grid.Row="1" Text="Blender, Premiere veya seçtiğin üretim uygulamalarını öne al." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
+                                                        <Button Grid.Row="2" Content="Tasarım profili oluştur" Tag="Design" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
+                                                    </Grid>
+                                                </Border>
+                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                        <TextBlock Text="İŞ / TOPLANTI" Foreground="{StaticResource SuccessBrush}" Style="{StaticResource KickerText}" />
+                                                        <TextBlock Grid.Row="1" Text="Toplantı, ses ve iş uygulamalarını kullanım boyunca koru." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
+                                                        <Button Grid.Row="2" Content="İş profili oluştur" Tag="Work" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
+                                                    </Grid>
+                                                </Border>
+                                                <Border Width="190" MinHeight="124" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                        <TextBlock Text="ÖZEL" Foreground="{StaticResource WarningBrush}" Style="{StaticResource KickerText}" />
+                                                        <TextBlock Grid.Row="1" Text="Öncelik ve koruma listelerini kendi uygulamalarına göre seç." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,7" />
+                                                        <Button Grid.Row="2" Content="Özel profil oluştur" Tag="Custom" Click="DashboardCreateWorkloadProfile_Click" Padding="8,6" FontSize="10.5" />
+                                                    </Grid>
+                                                </Border>
+                                            </StackPanel>
+                                        </ScrollViewer>
+                                        <TextBlock Grid.Row="2" Text="KAYITLI PROFİLLER" Style="{StaticResource KickerText}" Margin="0,14,0,8" />
+                                        <Grid Grid.Row="3">
+                                            <TextBlock x:Name="DashboardOtherProfilesEmptyText" Text="Bir moddan profil oluşturduğunda, uygulamaya bağlanmış başlatma kartları burada görünür." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="11.5" VerticalAlignment="Center" />
+                                            <ScrollViewer x:Name="DashboardOtherProfilesScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                                                <ItemsControl x:Name="DashboardOtherProfilesList">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Width="196" MinHeight="112" Background="#121720" BorderBrush="#2B3341" BorderThickness="1" CornerRadius="12" Padding="11" Margin="0,0,10,2">
+                                                                <Grid>
+                                                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="34" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                                        <Border Width="28" Height="28" CornerRadius="8" Background="#1B202B" BorderBrush="#343C4C" BorderThickness="1">
+                                                                            <Image Source="{Binding IconSource, Mode=OneWay}" Width="20" Height="20" Stretch="Uniform" />
+                                                                        </Border>
+                                                                        <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Text="{Binding ProfileTypeLabel}" Foreground="{StaticResource CyanBrush}" FontSize="10" Margin="0,2,0,0" />
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                    <TextBlock Grid.Row="1" Text="{Binding ModeLabel}" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="0,8,0,7" VerticalAlignment="Center" />
+                                                                    <Button Grid.Row="2" Content="Profili başlat" Click="DashboardOtherProfile_Click" Padding="9,6" HorizontalAlignment="Stretch" FontSize="11" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
@@ -1084,10 +1216,34 @@
                                             <TextBlock Text="Boş bırakılırsa tetikleyici öne alınır; Koru listesinden biri çalışırken Normal öncelikte tutulur." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,-5,0,9" />
                                             <TextBlock Text="Koru • önceliği değiştirilmez" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
                                             <TextBox x:Name="ProfileProtectedProcessesBox" Tag="obs64, Discord, Voicemeeter" Margin="0,4,0,9" TextWrapping="Wrap" Height="48" />
+                                            <TextBlock Text="CS2 eşleştirme ping sınırı" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
+                                            <ComboBox x:Name="ProfileCs2MaxPingCombo" Margin="0,4,0,5" SelectedValuePath="Tag">
+                                                <ComboBoxItem Content="CS2 ayarını değiştirme" Tag="0" />
+                                                <ComboBoxItem Content="25 ms — en yakın, daha az sunucu" Tag="25" />
+                                                <ComboBoxItem Content="40 ms — en yakın, daha az sunucu" Tag="40" />
+                                                <ComboBoxItem Content="60 ms — dengeli" Tag="60" />
+                                                <ComboBoxItem Content="80 ms" Tag="80" />
+                                                <ComboBoxItem Content="100 ms" Tag="100" />
+                                                <ComboBoxItem Content="150 ms" Tag="150" />
+                                                <ComboBoxItem Content="200 ms" Tag="200" />
+                                                <ComboBoxItem Content="250 ms" Tag="250" />
+                                                <ComboBoxItem Content="300 ms" Tag="300" />
+                                                <ComboBoxItem Content="350 ms" Tag="350" />
+                                            </ComboBox>
+                                            <TextBlock Text="CS2 kapalıyken W1SLEY üzerinden profili başlat. En son kullanılan Steam hesabındaki ayar güncellenir; önceki değer Geri Al'a kaydedilir." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,9" />
                                         </StackPanel>
                                         <TextBlock x:Name="ProfileBackgroundLabelText" Text="Arka planda önceliği düşürülecekler" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
                                         <TextBox x:Name="ProfileBackgroundBox" Tag="İsteğe bağlı: Widgets, OneDrive" Margin="0,4,0,10" TextWrapping="Wrap" Height="48" />
                                         <TextBlock x:Name="ProfileBackgroundHintText" Text="Yalnızca yazdığın uygulamalar Below Normal olur; sistem süreçleri korunur." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,-5,0,9" />
+                                        <CheckBox x:Name="ProfileLimitBackgroundUploadCheckBox" Style="{StaticResource ToggleSwitchStyle}" Content="Oyun sırasında seçili uygulamaların yüklemesini sınırla" Margin="0,0,0,5" />
+                                        <ComboBox x:Name="ProfileBackgroundUploadLimitCombo" Margin="0,0,0,5" SelectedValuePath="Tag" ToolTip="Yalnızca arka plan listendeki uygulamaların giden trafiğine uygulanır.">
+                                            <ComboBoxItem Content="1 Mbps — düşük" Tag="1" />
+                                            <ComboBoxItem Content="2 Mbps" Tag="2" />
+                                            <ComboBoxItem Content="3 Mbps — dengeli" Tag="3" />
+                                            <ComboBoxItem Content="5 Mbps" Tag="5" />
+                                            <ComboBoxItem Content="10 Mbps" Tag="10" />
+                                        </ComboBox>
+                                        <TextBlock x:Name="ProfileBackgroundUploadHintText" Text="Windows QoS yalnızca seçtiğin arka plan uygulamalarının giden trafiğini sınırlar. Yükleme hattı doluyken ping sıçramalarını azaltabilir; oyun, OBS ve Koru listesi etkilenmez. Profil bitince sınır kaldırılır." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,9" />
                                         <StackPanel x:Name="LegacyProfileSettingsPanel">
                                             <TextBlock Text="Güç modu" Foreground="{StaticResource MutedBrush}" FontSize="11.5" />
                                             <ComboBox x:Name="ProfileModeCombo" Margin="0,4,0,9" DisplayMemberPath="Label" SelectedValuePath="Value" />
@@ -1287,8 +1443,8 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="AĞ VE GECİKME OPTİMİZASYONU" Style="{StaticResource KickerText}" />
-                                            <TextBlock Text="Oyun Ping, TCP Latency &amp; Hızlı DNS" FontSize="21" FontWeight="SemiBold" Margin="0,3,0,0" />
-                                            <TextBlock Text="Etkin Ethernet/Wi-Fi bağdaştırıcısı için paket gecikmesi ve güvenli DNS profilini tek tıkla yönet." Foreground="{StaticResource MutedBrush}" Margin="0,3,20,0" />
+                                            <TextBlock Text="Oyun ağı ve bağlantı ayarları" FontSize="21" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                            <TextBlock Text="CS2 eşleştirme ping sınırını ve Windows ağ ayarlarını yönet. Ağ yolu ve sunucu mesafesi ISS tarafından belirlenir." Foreground="{StaticResource MutedBrush}" Margin="0,3,20,0" />
                                         </StackPanel>
                                         <Border Grid.Column="2" Background="#13221C" BorderBrush="#285842" BorderThickness="1" CornerRadius="10" Padding="12,8" VerticalAlignment="Center">
                                             <TextBlock x:Name="ActiveDnsStatusText" Text="Aktif DNS: Okunuyor…" Foreground="#83E5B6" FontSize="12" FontWeight="Bold" />
@@ -1316,11 +1472,11 @@
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="PAKET YANIT SÜRESİ" Style="{StaticResource KickerText}" />
-                                                    <TextBlock Text="TCP Gecikme İyileştirmesi" FontSize="16" FontWeight="SemiBold" />
+                                                    <TextBlock Text="TCP yanıt ayarı" FontSize="16" FontWeight="SemiBold" />
                                                 </StackPanel>
                                             </StackPanel>
                                             <StackPanel Grid.Row="1" Margin="0,12,0,16">
-                                                <TextBlock Text="Etkin ağ bağdaştırıcısında TcpAckFrequency ve TCPNoDelay değerlerini uygular. Ağ kartının küçük oyun paketlerini birleştirip bekletmesini engeller." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12" />
+                                                <TextBlock Text="Etkin bağdaştırıcıda TCP ACK ve NoDelay değerlerini değiştirir. Bu TCP ayarı CS2'nin UDP oyun trafiğinde ping'i düşürmez; yalnızca bazı TCP bağlantılarını etkileyebilir." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" FontSize="12" />
                                                 <Border Style="{StaticResource InsetCardStyle}" Margin="0,12,0,0" Padding="11">
                                                     <TextBlock Text="Önceki değerler otomatik olarak Log ve Geri Al merkezine yedeklenir." Foreground="#AAB0BE" FontSize="11" TextWrapping="Wrap" />
                                                 </Border>
@@ -1328,7 +1484,7 @@
                                             <Button Grid.Row="2" Click="ApplyNetworkLatency_Click" Padding="16,11" HorizontalAlignment="Left">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE945;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="Ping &amp; TCP Optimizasyonunu Uygula" VerticalAlignment="Center" />
+                                                    <TextBlock Text="TCP ayarını uygula" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </Button>
                                         </Grid>
@@ -1361,7 +1517,7 @@
                                                 </Button>
                                             </Grid>
 
-                                            <TextBlock Grid.Row="1" Text="Bağlantının DNS sunucularını tek tıkla Cloudflare veya Google'a geçir ya da otomatik ISS (DHCP) ayarlarına geri dön." Foreground="{StaticResource MutedBrush}" Margin="0,12,0,16" TextWrapping="Wrap" FontSize="12" />
+                                            <TextBlock Grid.Row="1" Text="DNS seçimi alan adlarının bulunmasını etkiler; maç başladıktan sonraki oyun ping'ini düşürmez. İstersen Cloudflare/Google kullanabilir veya ISS'nin otomatik DNS ayarına dönebilirsin." Foreground="{StaticResource MutedBrush}" Margin="0,12,0,16" TextWrapping="Wrap" FontSize="12" />
 
                                             <WrapPanel Grid.Row="2" Orientation="Horizontal">
                                                 <Button x:Name="CloudflareDnsBtn" Click="CloudflareDns_Click" Content="Cloudflare (1.1.1.1)" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" />
@@ -1377,6 +1533,47 @@
                                         </Grid>
                                     </Border>
                                 </Grid>
+
+                                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="PC AĞ YOLU DENETİMİ" Style="{StaticResource KickerText}" Foreground="{StaticResource CyanBrush}" />
+                                            <TextBlock Text="Modem ve internet gecikmesini karşılaştır" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                            <TextBlock Text="Modem ölçümü Wi-Fi / yerel ağ sorunlarını, 1.1.1.1 ölçümü genel internet yolunu gösterir. Bu sonuçlar CS2 sunucu ping'i değildir; ISS rotasını değerlendirmeye yardımcı olur." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,18,0" FontSize="11.5" />
+                                            <TextBlock x:Name="NetworkPathStatusText" Text="Henüz ölçüm yapılmadı." Foreground="{StaticResource AccentSoftBrush}" Margin="0,8,0,0" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Button x:Name="NetworkPathScanButton" Grid.Column="1" Content="Bağlantıyı ölç" Click="MeasureNetworkPath_Click" Padding="14,9" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="CS2 MATCHMAKING" Style="{StaticResource KickerText}" />
+                                            <TextBlock Text="Yüksek ping'li sunucuları ele" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
+                                            <TextBlock Text="Ölçüm için CS2 kapalı olmalı; W1SLEY oyunu açar ve kendi SDR ping listesini okur. En yakın POP'a 10 ms pay eklenir; sınır oyun kapandıktan sonra sonraki açılışa yazılır. CS2 belirli bir şehre zorlanmaz." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,20,0" FontSize="12" />
+                                            <TextBlock x:Name="Cs2PingLimitStatusText" Text="CS2 ayarı okunuyor…" Foreground="{StaticResource AccentSoftBrush}" Margin="0,8,0,0" FontSize="11.5" />
+                                        </StackPanel>
+                                        <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                            <ComboBox x:Name="Cs2MaxPingCombo" Width="124" Margin="0,0,8,0" SelectedValuePath="Tag">
+                                                <ComboBoxItem Content="25 ms" Tag="25" />
+                                                <ComboBoxItem Content="40 ms" Tag="40" />
+                                                <ComboBoxItem Content="60 ms" Tag="60" />
+                                                <ComboBoxItem Content="80 ms" Tag="80" />
+                                                <ComboBoxItem Content="100 ms" Tag="100" />
+                                                <ComboBoxItem Content="150 ms" Tag="150" />
+                                                <ComboBoxItem Content="200 ms" Tag="200" />
+                                                <ComboBoxItem Content="250 ms" Tag="250" />
+                                                <ComboBoxItem Content="300 ms" Tag="300" />
+                                                <ComboBoxItem Content="350 ms" Tag="350" />
+                                            </ComboBox>
+                                            <Button Content="CS2 için uygula" Click="ApplyCs2PingLimit_Click" Padding="14,9" />
+                                            <Button x:Name="Cs2SdrScanButton" Content="Ölç ve otomatik sınırla" Click="ScanCs2SdrPing_Click" Padding="14,9" Margin="8,0,0,0" />
+                                        </WrapPanel>
+                                    </Grid>
+                                </Border>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
@@ -1751,7 +1948,7 @@
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Text="MEVCUT SÜRÜM" Style="{StaticResource KickerText}" />
-                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.4" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
+                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.8" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="6,0">

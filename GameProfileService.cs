@@ -17,6 +17,7 @@ public sealed class GameProfileService(
     private readonly SemaphoreSlim _sessionGate = new(1, 1);
     private readonly Dictionary<ProcessIdentity, ProcessPriorityClass> _originalPriorities = [];
     private readonly Dictionary<string, GameProfile> _activePriorityProfiles = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _activePriorityNetworkPolicies = new(StringComparer.OrdinalIgnoreCase);
     private ActiveSession? _active;
 
     public bool IsActive => _active is not null || _activePriorityProfiles.Count > 0;
@@ -36,6 +37,9 @@ public sealed class GameProfileService(
                 if (profile.Mode is not (PowerMode.AggressivePerformance or PowerMode.FullPerformance or PowerMode.StablePerformance))
                     profile.Mode = PowerMode.StablePerformance;
                 if (!Enum.IsDefined(profile.ProfileType)) profile.ProfileType = WorkloadProfileType.Game;
+                if (profile.Cs2MaxMatchmakingPing != 0 && (profile.Cs2MaxMatchmakingPing < 25 || profile.Cs2MaxMatchmakingPing > 350))
+                    profile.Cs2MaxMatchmakingPing = 0;
+                profile.BackgroundUploadLimitMbps = Math.Clamp(profile.BackgroundUploadLimitMbps, 1, 100);
             }
             return profiles;
         }
@@ -105,7 +109,7 @@ public sealed class GameProfileService(
                 var policyProfiles = profiles
                     .Where(profile => profile.Enabled && profile.UsePriorityPolicy && File.Exists(profile.ExecutablePath))
                     .ToList();
-                changedProfiles = UpdateActivePriorityProfiles(policyProfiles);
+                changedProfiles = await UpdateActivePriorityProfilesAsync(policyProfiles);
                 ReconcileManagedPriorities();
             }
             if (changedProfiles is not null) return changedProfiles;
@@ -122,6 +126,9 @@ public sealed class GameProfileService(
             await EndSessionInternalAsync();
             var stoppedProfiles = _activePriorityProfiles.Values.ToList();
             _activePriorityProfiles.Clear();
+            foreach (var sessionId in _activePriorityNetworkPolicies.Values.ToList())
+                await _network.RemoveBackgroundUploadLimitAsync(sessionId);
+            _activePriorityNetworkPolicies.Clear();
             ReconcileManagedPriorities();
             foreach (var profile in stoppedProfiles)
             {
@@ -141,8 +148,13 @@ public sealed class GameProfileService(
 
         using var existing = FindTriggerProcess(profile);
         Process? started = null;
+        string? networkPolicySession = null;
         try
         {
+            if (existing is null && IsCs2Profile(profile) && profile.Cs2MaxMatchmakingPing is >= 25 and <= 350 &&
+                !await _network.SetCs2MaxMatchmakingPingAsync(profile.Cs2MaxMatchmakingPing))
+                throw new InvalidOperationException("CS2 eşleştirme ping sınırı uygulanamadı. CS2 kapalı ve ayar dosyası mevcut olmalı.");
+
             if (existing is null)
             {
                 started = Process.Start(new ProcessStartInfo
@@ -156,7 +168,9 @@ public sealed class GameProfileService(
                 if (started.HasExited) throw new InvalidOperationException("Uygulama başlatıldıktan hemen sonra kapandı.");
             }
 
+            networkPolicySession = await ApplyProfileUploadLimitAsync(profile);
             _activePriorityProfiles[profile.Id] = profile;
+            if (networkPolicySession is not null) _activePriorityNetworkPolicies[profile.Id] = networkPolicySession;
             ReconcileManagedPriorities();
             var detail = BuildPriorityPolicyDetail(profile);
             await _logger.LogAsync(new ActionLogEntry
@@ -169,18 +183,22 @@ public sealed class GameProfileService(
                 profile.ProfileTypeLabel, detail));
             return existing is null
                 ? $"{profile.Name} profili açıldı; işlem öncelikleri dengeleniyor."
-                : $"{profile.Name} zaten açıktı; profil mevcut uygulamaya bağlandı.";
+                : profile.Cs2MaxMatchmakingPing is >= 25 and <= 350 && IsCs2Profile(profile)
+                    ? $"{profile.Name} zaten açıktı; işlem profili bağlandı. CS2 ping sınırı sonraki başlatmada etkinleşir."
+                    : $"{profile.Name} zaten açıktı; profil mevcut uygulamaya bağlandı.";
         }
         catch
         {
             _activePriorityProfiles.Remove(profile.Id);
+            if (networkPolicySession is not null) await _network.RemoveBackgroundUploadLimitAsync(networkPolicySession);
+            _activePriorityNetworkPolicies.Remove(profile.Id);
             ReconcileManagedPriorities();
             throw;
         }
         finally { started?.Dispose(); }
     }
 
-    private string? UpdateActivePriorityProfiles(IReadOnlyList<GameProfile> profiles)
+    private async Task<string?> UpdateActivePriorityProfilesAsync(IReadOnlyList<GameProfile> profiles)
     {
         string? status = null;
         var profilesById = profiles.ToDictionary(profile => profile.Id, StringComparer.OrdinalIgnoreCase);
@@ -194,6 +212,8 @@ public sealed class GameProfileService(
 
             var ended = _activePriorityProfiles[existing];
             _activePriorityProfiles.Remove(existing);
+            if (_activePriorityNetworkPolicies.Remove(existing, out var endedNetworkPolicy))
+                await _network.RemoveBackgroundUploadLimitAsync(endedNetworkPolicy);
             var detail = $"{ended.Name} kapandı; değiştirilen işlem öncelikleri geri yüklendi.";
             _ = _logger.LogAsync(new ActionLogEntry { Action = "Uygulama profili bitti", Detail = detail, Success = true });
             SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(false, ended.Name,
@@ -205,6 +225,8 @@ public sealed class GameProfileService(
         {
             if (_activePriorityProfiles.ContainsKey(profile.Id) || !HasRunningTrigger(profile)) continue;
             _activePriorityProfiles[profile.Id] = profile;
+            var networkPolicy = await ApplyProfileUploadLimitAsync(profile);
+            if (networkPolicy is not null) _activePriorityNetworkPolicies[profile.Id] = networkPolicy;
             var detail = BuildPriorityPolicyDetail(profile);
             _ = _logger.LogAsync(new ActionLogEntry
             {
@@ -219,6 +241,44 @@ public sealed class GameProfileService(
 
         return status;
     }
+
+    private async Task<string?> ApplyProfileUploadLimitAsync(GameProfile profile)
+    {
+        if (!profile.LimitBackgroundUpload) return null;
+        try
+        {
+            var backgroundNames = ParseProcessNames(profile.BackgroundProcesses);
+            var protectedNames = ParseProcessNames(profile.ProtectedProcesses)
+                .Append(Path.GetFileNameWithoutExtension(profile.ExecutablePath));
+            if (!backgroundNames.Any())
+            {
+                await _logger.LogAsync(new ActionLogEntry
+                {
+                    Action = "Oyun ağı dengeleme",
+                    Detail = $"{profile.Name} profilinde arka plan ağı sınırı açık ancak sınırlandırılacak uygulama seçilmedi.",
+                    Success = false
+                });
+                return null;
+            }
+            var sessionId = Guid.NewGuid().ToString("N");
+            return await _network.ApplyBackgroundUploadLimitAsync(
+                backgroundNames, protectedNames, profile.BackgroundUploadLimitMbps, sessionId);
+        }
+        catch (Exception ex)
+        {
+            await _logger.LogAsync(new ActionLogEntry
+            {
+                Action = "Oyun ağı dengeleme",
+                Detail = $"{profile.Name} için arka plan ağ sınırı uygulanamadı.",
+                Success = false,
+                Error = ex.Message
+            });
+            return null;
+        }
+    }
+
+    private static bool IsCs2Profile(GameProfile profile) =>
+        Path.GetFileName(profile.ExecutablePath).Equals("cs2.exe", StringComparison.OrdinalIgnoreCase);
 
     private void ReconcileManagedPriorities()
     {
@@ -389,10 +449,15 @@ public sealed class GameProfileService(
             .Select(name => Path.GetFileNameWithoutExtension(name.Trim()))
             .Where(name => !string.IsNullOrWhiteSpace(name));
 
-    private static string BuildPriorityPolicyDetail(GameProfile profile) =>
-        $"Öncelik: {string.Join(", ", ParseProcessNames(profile.PriorityProcesses).DefaultIfEmpty(Path.GetFileNameWithoutExtension(profile.ExecutablePath)))}; " +
-        $"korunan: {string.Join(", ", ParseProcessNames(profile.ProtectedProcesses).DefaultIfEmpty("yok"))}; " +
-        $"arka plan: {string.Join(", ", ParseProcessNames(profile.BackgroundProcesses).DefaultIfEmpty("yok"))}. Yalnızca geçici işlem öncelikleri değiştirilir.";
+    private static string BuildPriorityPolicyDetail(GameProfile profile)
+    {
+        var detail = $"Öncelik: {string.Join(", ", ParseProcessNames(profile.PriorityProcesses).DefaultIfEmpty(Path.GetFileNameWithoutExtension(profile.ExecutablePath)))}; " +
+            $"korunan: {string.Join(", ", ParseProcessNames(profile.ProtectedProcesses).DefaultIfEmpty("yok"))}; " +
+            $"arka plan: {string.Join(", ", ParseProcessNames(profile.BackgroundProcesses).DefaultIfEmpty("yok"))}. Geçici işlem öncelikleri değiştirilir.";
+        if (profile.LimitBackgroundUpload)
+            detail += $" Arka plan uygulamalarının giden ağ trafiği en çok {profile.BackgroundUploadLimitMbps} Mbps olur.";
+        return detail;
+    }
 
     private static bool HasRunningTrigger(GameProfile profile)
     {
@@ -443,6 +508,7 @@ public sealed class GameProfileService(
         ValidateProfile(profile);
         var previousState = await _powerModes.CaptureStateAsync();
         string? dnsSnapshot = null;
+        string? networkPolicySession = null;
         List<(string Name, string Path)> closedApps = [];
         var powerApplied = false;
         ProcessPriorityClass? previousGamePriority = null;
@@ -465,6 +531,10 @@ public sealed class GameProfileService(
             var optimization = await _optimizer.OptimizeAsync(candidates);
             closedApps = optimization.ClosedApps;
 
+            if (existingProcess is null && IsCs2Profile(profile) && profile.Cs2MaxMatchmakingPing is >= 25 and <= 350 &&
+                !await _network.SetCs2MaxMatchmakingPingAsync(profile.Cs2MaxMatchmakingPing))
+                throw new InvalidOperationException("CS2 eşleştirme ping sınırı uygulanamadı. CS2 kapalı ve ayar dosyası mevcut olmalı.");
+
             var gameProcess = existingProcess ?? Process.Start(new ProcessStartInfo
             {
                 FileName = profile.ExecutablePath,
@@ -484,7 +554,10 @@ public sealed class GameProfileService(
             gameProcessId = processId;
             gameProcess.Dispose();
 
-            _active = new ActiveSession(profile, processId, previousGamePriority, previousState, dnsSnapshot, closedApps, DateTimeOffset.Now);
+            if (profile.UsePriorityPolicy)
+                networkPolicySession = await ApplyProfileUploadLimitAsync(profile);
+
+            _active = new ActiveSession(profile, processId, previousGamePriority, previousState, dnsSnapshot, closedApps, networkPolicySession, DateTimeOffset.Now);
             var detail = $"{source}; {PowerModeService.Label(profile.Mode)}; DNS: {profile.DnsLabel}; {optimization.Closed} uygulama kapatıldı";
             await _logger.LogAsync(new ActionLogEntry { Action = "Oyun oturumu başladı", Detail = $"{profile.Name}; {detail}", Success = true });
             SessionChanged?.Invoke(this, new GameSessionChangedEventArgs(true, profile.Name, PowerModeService.Label(profile.Mode), detail));
@@ -502,6 +575,7 @@ public sealed class GameProfileService(
                 catch { }
             }
             if (dnsSnapshot is not null) try { await _network.RestoreDnsStateAsync(dnsSnapshot); } catch { }
+            if (networkPolicySession is not null) await _network.RemoveBackgroundUploadLimitAsync(networkPolicySession);
             if (powerApplied) try { await _powerModes.RestoreStateAsync(previousState); } catch { }
             if (profile.RestoreClosedApps) RestoreApplications(closedApps);
             await _logger.LogAsync(new ActionLogEntry { Action = "Oyun başlatıcı", Detail = profile.Name, Success = false, Error = ex.Message });
@@ -525,6 +599,8 @@ public sealed class GameProfileService(
             }
             catch (Exception ex) { errors.Add("DNS: " + ex.Message); }
         }
+        if (session.NetworkPolicySession is not null && !await _network.RemoveBackgroundUploadLimitAsync(session.NetworkPolicySession))
+            errors.Add("Arka plan ağ sınırı kaldırılamadı");
         try { await _powerModes.RestoreStateAsync(session.PreviousPowerState); }
         catch (Exception ex) { errors.Add("Güç modu: " + ex.Message); }
 
@@ -591,6 +667,7 @@ public sealed class GameProfileService(
         PowerStateSnapshot PreviousPowerState,
         string? DnsSnapshot,
         List<(string Name, string Path)> ClosedApps,
+        string? NetworkPolicySession,
         DateTimeOffset StartedAt);
 
     private readonly record struct ProcessIdentity(int ProcessId, long StartTimeTicks);

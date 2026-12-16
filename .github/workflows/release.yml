@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -41,20 +43,27 @@ jobs:
         run: |
           $version = "${{ steps.version.outputs.version }}"
           $content = [System.IO.File]::ReadAllText((Join-Path $PWD 'CHANGELOG.md'), [System.Text.Encoding]::UTF8)
-          $pattern = "(?ms)^##\s+v$([regex]::Escape($version))(?:\s|$).*?(?=^##\s+v|\z)"
-          $match = [regex]::Match($content, $pattern)
-          if (-not $match.Success) { throw "CHANGELOG.md içinde v$version notları bulunamadı." }
+          $start = [regex]::Match($content, "(?m)^##\s+v$([regex]::Escape($version))(?:\s|$)")
+          if (-not $start.Success) { throw "CHANGELOG.md içinde v$version notları bulunamadı." }
+          $currentTag = "v$version"
+          $previousTag = git tag --sort=-version:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and $_ -ne $currentTag } | Select-Object -First 1
+          $end = $content.Length
+          if ($previousTag) {
+            $previousHeading = [regex]::Match($content.Substring($start.Index + $start.Length), "(?m)^##\s+$([regex]::Escape($previousTag))(?:\s|$)")
+            if ($previousHeading.Success) { $end = $start.Index + $start.Length + $previousHeading.Index }
+          }
           $notesPath = Join-Path $PWD 'artifacts\release-notes.md'
-          [System.IO.File]::WriteAllText($notesPath, $match.Value.Trim(), [System.Text.UTF8Encoding]::new($false))
+          $notes = $content.Substring($start.Index, $end - $start.Index).Trim()
+          [System.IO.File]::WriteAllText($notesPath, $notes, [System.Text.UTF8Encoding]::new($false))
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: W1SLEY-Edition-${{ steps.version.outputs.version }}
           path: |
-            artifacts/*.zip
-            artifacts/*.txt
-            artifacts/installer/*.exe
+            artifacts/v${{ steps.version.outputs.version }}/*.zip
+            artifacts/v${{ steps.version.outputs.version }}/*.txt
+            artifacts/v${{ steps.version.outputs.version }}/installer/*.exe
 
       - name: Publish GitHub Release
         if: github.ref_type == 'tag'
@@ -62,6 +71,6 @@ jobs:
         with:
           body_path: artifacts/release-notes.md
           files: |
-            artifacts/*.zip
-            artifacts/*.txt
-            artifacts/installer/*.exe
+            artifacts/v${{ steps.version.outputs.version }}/*.zip
+            artifacts/v${{ steps.version.outputs.version }}/*.txt
+            artifacts/v${{ steps.version.outputs.version }}/installer/*.exe

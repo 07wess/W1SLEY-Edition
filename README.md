@@ -60,13 +60,13 @@ dotnet build .\W1sleyEdition.csproj -c Release
 Self-contained yayın ve ZIP üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.4
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.8
 ```
 
 Inno Setup kurucusunu da üretmek için:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.4 -BuildInstaller
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version 0.4.8 -BuildInstaller
 ```
 
 ## Güvenlik ve gizlilik

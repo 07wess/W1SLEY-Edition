@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
@@ -51,6 +52,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProcessItem> _processes = [];
     private readonly ObservableCollection<StartupItem> _startupItems = [];
     private readonly ObservableCollection<GameProfile> _profiles = [];
+    private readonly ObservableCollection<GameProfile> _dashboardGameProfiles = [];
+    private readonly ObservableCollection<GameProfile> _dashboardOtherProfiles = [];
     private readonly ObservableCollection<DiscoveredGame> _discoveredGames = [];
     private readonly ObservableCollection<HealthItem> _healthItems = [];
     private readonly ObservableCollection<AppxItem> _apps = [];
@@ -128,6 +131,8 @@ public partial class MainWindow : Window
         _startupItemsView.Filter = FilterStartup;
         StartupGrid.ItemsSource = _startupItemsView;
         ProfilesGrid.ItemsSource = _profiles;
+        DashboardGameProfilesList.ItemsSource = _dashboardGameProfiles;
+        DashboardOtherProfilesList.ItemsSource = _dashboardOtherProfiles;
         DiscoveredGamesList.ItemsSource = _discoveredGames;
         HealthGrid.ItemsSource = _healthItems;
 
@@ -169,6 +174,9 @@ public partial class MainWindow : Window
             new DnsOption("Otomatik — DHCP", GameDnsMode.Automatic)
         };
         ProfileDnsCombo.SelectedValue = GameDnsMode.Unchanged;
+        ProfileBackgroundUploadLimitCombo.SelectedValue = "3";
+        ProfileCs2MaxPingCombo.SelectedValue = "0";
+        Cs2MaxPingCombo.SelectedIndex = 1;
         UpdateProfilePolicyUi();
 
         _logger.EntryWritten += (_, entry) => Dispatcher.BeginInvoke(() =>
@@ -286,6 +294,7 @@ public partial class MainWindow : Window
     private void GoToUpdatesTab_Click(object sender, RoutedEventArgs e) => NavigateToTab(12);
     private void GoToWinOptimizeTab_Click(object sender, RoutedEventArgs e) => NavigateToTab(11);
     private void GoToNetworkTab_Click(object sender, RoutedEventArgs e) => NavigateToTab(8);
+    private void GoToProfilesTab_Click(object sender, RoutedEventArgs e) => NavigateToTab(4);
 
     private void AnimatePageTransition()
     {
@@ -389,6 +398,14 @@ public partial class MainWindow : Window
         await RefreshPowerModeAsync();
         await RecoverStaleNetworkBackupsAsync();
         await RefreshActiveDnsAsync();
+        await RefreshCs2PingLimitAsync();
+        var pendingCs2Ping = await _netOpt.ApplyPendingCs2PingAsync();
+        if (pendingCs2Ping is not null)
+        {
+            SelectCs2PingLimit(pendingCs2Ping.MaxPingMs);
+            ApplyRecommendedCs2PingToProfiles(pendingCs2Ping.MaxPingMs);
+            Cs2PingLimitStatusText.Text = $"Ölçülen en yakın POP: {pendingCs2Ping.BestPop.ToUpperInvariant()} • {pendingCs2Ping.BestPingMs} ms. {pendingCs2Ping.MaxPingMs} ms sınırı kaydedildi.";
+        }
         await CaptureSystemAsync();
         await Task.Delay(350);
         await CaptureSystemAsync();
@@ -495,6 +512,7 @@ public partial class MainWindow : Window
                 _ => (System.Windows.Media.Brush)FindResource("TextBrush")
             };
             CpuTempSourceText.Text = snapshot.CpuTemperature is null ? snapshot.CpuTemperatureSource : $"CPU • {snapshot.CpuTemperatureSource}";
+            CpuTempSourceText.ToolTip = snapshot.CpuTemperatureSource;
 
             SetTelemetryText(RamUsageText, $"{snapshot.MemoryPercent:N0}%");
             RamDetailText.Text = $"{snapshot.UsedMemoryMb / 1024d:N1} / {snapshot.TotalMemoryMb / 1024d:N1} GB kullanılıyor";
@@ -894,14 +912,154 @@ public partial class MainWindow : Window
     private async void ApplyNetworkLatency_Click(object sender, RoutedEventArgs e)
     {
         var answer = ShowThemedDialog(
-            "TCP ACK ve NoDelay ayarları yalnızca etkin Ethernet/Wi-Fi bağdaştırıcısına yazılacak. Önceki değerler Log ve Geri Al bölümüne kaydedilecek. Devam edilsin mi?",
-            "Ağ Gecikme Ayarı", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            "Bu ayar TCP bağlantılarını etkiler; CS2 ve çoğu oyunun UDP trafiğinde ping düşüşü sağlamaz. Önceki değerler Geri Al bölümüne kaydedilecek. Uygulansın mı?",
+            "TCP Yanıt Ayarı", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes) return;
         bool ok = await _netOpt.ApplyLatencyOptimizationAsync();
         if (ok)
-            ShowToast("Ağ ayarı uygulandı", "TCP Latency ve Ack Frequency doğrulandı; geri alma kaydı oluşturuldu.", ToastKind.Success);
+            ShowToast("TCP ayarı uygulandı", "Önceki değerler geri alma kaydına eklendi. Bu ayar oyun ping'ini düşürme garantisi vermez.", ToastKind.Success);
         else
             ShowError("Ağ ayarları uygulanamadı veya doğrulanamadı.");
+    }
+
+    private async Task RefreshCs2PingLimitAsync()
+    {
+        try
+        {
+            var current = await _netOpt.GetCs2MaxMatchmakingPingAsync();
+            if (current is null)
+            {
+                Cs2PingLimitStatusText.Text = "CS2 ayar dosyası bulunamadı; oyunu bir kez açtıktan sonra yenile.";
+                return;
+            }
+            Cs2PingLimitStatusText.Text = $"CS2 mevcut eşleştirme sınırı: {current} ms. Değişiklik oyunu kapatıp açınca etkinleşir.";
+            foreach (var item in Cs2MaxPingCombo.Items.OfType<ComboBoxItem>())
+            {
+                if (int.TryParse(item.Tag?.ToString(), out var value) && value == current)
+                {
+                    Cs2MaxPingCombo.SelectedItem = item;
+                    break;
+                }
+            }
+        }
+        catch
+        {
+            Cs2PingLimitStatusText.Text = "CS2 eşleştirme ayarı okunamadı.";
+        }
+    }
+
+    private async void ApplyCs2PingLimit_Click(object sender, RoutedEventArgs e)
+    {
+        if (!int.TryParse(Cs2MaxPingCombo.SelectedValue?.ToString(), out var maxPing))
+        {
+            ShowInfo("Önce CS2 için bir ping sınırı seç.");
+            return;
+        }
+        if (await _netOpt.GetCs2MaxMatchmakingPingAsync() == maxPing)
+        {
+            Cs2PingLimitStatusText.Text = $"CS2 zaten {maxPing} ms sınırını kullanıyor.";
+            return;
+        }
+        var applied = await _netOpt.SetCs2MaxMatchmakingPingAsync(maxPing);
+        if (!applied)
+        {
+            ShowError("CS2 ping sınırı uygulanamadı. Oyun kapalı olmalı ve CS2 ayar dosyası bulunmalı.");
+            return;
+        }
+        Cs2PingLimitStatusText.Text = $"CS2 eşleştirme sınırı {maxPing} ms olarak ayarlandı; önceki değer Geri Al bölümüne kaydedildi.";
+        ShowToast("CS2 sunucu sınırı ayarlandı", $"Eşleştirme {maxPing} ms üzerindeki sunucuları aramayacak. Ayar oyunu yeniden açınca etkinleşir.", ToastKind.Success);
+    }
+
+    private async void ScanCs2SdrPing_Click(object sender, RoutedEventArgs e)
+    {
+        Cs2SdrScanButton.IsEnabled = false;
+        Cs2SdrScanButton.Content = "CS2 ölçülüyor…";
+        Cs2PingLimitStatusText.Text = "CS2, Steam SDR noktalarını ölçmek için başlatılıyor…";
+        try
+        {
+            var result = await _netOpt.MeasureCs2SdrAndQueueLimitAsync();
+            Cs2PingLimitStatusText.Text = result.Message;
+            if (result.RecommendedMaxPingMs is int limit)
+            {
+                SelectCs2PingLimit(limit);
+                ApplyRecommendedCs2PingToProfiles(limit);
+                ShowToast("CS2 ping ölçümü tamamlandı", result.Message, ToastKind.Success);
+            }
+            else
+            {
+                ShowToast("CS2 ping ölçümü", result.Message, result.Success ? ToastKind.Success : ToastKind.Info);
+            }
+        }
+        catch (Exception ex)
+        {
+            Cs2PingLimitStatusText.Text = "CS2 ping ölçümü tamamlanamadı: " + ex.Message;
+            ShowError(ex.Message);
+        }
+        finally
+        {
+            Cs2SdrScanButton.Content = "Ölç ve otomatik sınırla";
+            Cs2SdrScanButton.IsEnabled = true;
+        }
+    }
+
+    private async void MeasureNetworkPath_Click(object sender, RoutedEventArgs e)
+    {
+        NetworkPathScanButton.IsEnabled = false;
+        NetworkPathScanButton.Content = "Ölçülüyor…";
+        NetworkPathStatusText.Text = "Modeme ve genel internet hedefine altı kısa ICMP ölçümü gönderiliyor…";
+        try
+        {
+            var measurement = await _netOpt.MeasureBasicNetworkPathAsync();
+            static string FormatEndpoint(NetworkOptimizationService.IcmpEndpointMeasurement endpoint)
+            {
+                var rtt = endpoint.AverageMs is double average ? $"{average:N0} ms" : "yanıt yok";
+                var jitter = endpoint.JitterMs is double spread ? $" • oynama {spread:N0} ms" : "";
+                return $"{endpoint.Label}: {rtt}{jitter} • kayıp %{endpoint.PacketLossPercent:N0}";
+            }
+
+            var gatewayText = measurement.Gateway is null
+                ? "Modem: ağ geçidi bulunamadı"
+                : FormatEndpoint(measurement.Gateway);
+            NetworkPathStatusText.Text = $"{gatewayText}  |  {FormatEndpoint(measurement.Internet)}";
+            ShowToast("Ağ yolu ölçüldü", NetworkPathStatusText.Text, ToastKind.Success);
+        }
+        catch (Exception ex)
+        {
+            NetworkPathStatusText.Text = "Ağ ölçümü tamamlanamadı: " + ex.Message;
+            ShowError(ex.Message);
+        }
+        finally
+        {
+            NetworkPathScanButton.Content = "Bağlantıyı ölç";
+            NetworkPathScanButton.IsEnabled = true;
+        }
+    }
+
+    private void SelectCs2PingLimit(int limit)
+    {
+        var item = Cs2MaxPingCombo.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(option => int.TryParse(option.Tag?.ToString(), out var value) && value == limit);
+        if (item is null)
+        {
+            item = new ComboBoxItem { Content = $"{limit} ms • otomatik", Tag = limit.ToString(CultureInfo.InvariantCulture) };
+            Cs2MaxPingCombo.Items.Add(item);
+        }
+        Cs2MaxPingCombo.SelectedItem = item;
+    }
+
+    private void ApplyRecommendedCs2PingToProfiles(int maxPing)
+    {
+        var changed = false;
+        foreach (var profile in _profiles.Where(profile =>
+                     string.Equals(Path.GetFileName(profile.ExecutablePath), "cs2.exe", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (profile.Cs2MaxMatchmakingPing == maxPing) continue;
+            profile.Cs2MaxMatchmakingPing = maxPing;
+            changed = true;
+        }
+        if (!changed) return;
+        _gameProfiles.Save(_profiles);
+        ProfilesGrid.Items.Refresh();
     }
 
     private async void CloudflareDns_Click(object sender, RoutedEventArgs e)
@@ -1231,8 +1389,68 @@ public partial class MainWindow : Window
         {
             _gameProfiles.Save(_profiles);
             RefreshTrayProfiles();
+            RefreshDashboardGameProfiles();
         };
         _profiles.Add(profile);
+        RefreshDashboardGameProfiles();
+    }
+
+    private void RefreshDashboardGameProfiles()
+    {
+        if (DashboardGameProfilesList is null || DashboardGameProfilesEmptyText is null || DashboardGameProfilesScroll is null) return;
+        _dashboardGameProfiles.Clear();
+        foreach (var profile in _profiles
+                     .Where(profile => profile.ProfileType == WorkloadProfileType.Game)
+                     .OrderBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase))
+            _dashboardGameProfiles.Add(profile);
+
+        var hasProfiles = _dashboardGameProfiles.Count > 0;
+        DashboardGameProfilesEmptyText.Visibility = hasProfiles ? Visibility.Collapsed : Visibility.Visible;
+        DashboardGameProfilesScroll.Visibility = hasProfiles ? Visibility.Visible : Visibility.Collapsed;
+
+        if (DashboardOtherProfilesList is null || DashboardOtherProfilesEmptyText is null || DashboardOtherProfilesScroll is null) return;
+        _dashboardOtherProfiles.Clear();
+        foreach (var profile in _profiles
+                     .Where(profile => profile.ProfileType != WorkloadProfileType.Game)
+                     .OrderBy(profile => profile.ProfileType)
+                     .ThenBy(profile => profile.Name, StringComparer.CurrentCultureIgnoreCase))
+            _dashboardOtherProfiles.Add(profile);
+
+        var hasOtherProfiles = _dashboardOtherProfiles.Count > 0;
+        DashboardOtherProfilesEmptyText.Visibility = hasOtherProfiles ? Visibility.Collapsed : Visibility.Visible;
+        DashboardOtherProfilesScroll.Visibility = hasOtherProfiles ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void DashboardGameProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not GameProfile profile) return;
+        await LaunchProfileAsync(profile, minimizeToTray: false);
+    }
+
+    private async void DashboardOtherProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not GameProfile profile) return;
+        await LaunchProfileAsync(profile, minimizeToTray: false);
+    }
+
+    private void DashboardCreateWorkloadProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element ||
+            !Enum.TryParse<WorkloadProfileType>(element.Tag?.ToString(), true, out var type) ||
+            type == WorkloadProfileType.Game) return;
+
+        NavigateToTab(4);
+        NewProfileButton_Click(sender, e);
+        ProfileTypeCombo.SelectedValue = type;
+        ProfileNameBox.Text = type switch
+        {
+            WorkloadProfileType.Stream => "Yeni Yayın Profili",
+            WorkloadProfileType.Design => "Yeni Tasarım / Render Profili",
+            WorkloadProfileType.Work => "Yeni İş / Toplantı Profili",
+            _ => "Yeni Özel Profil"
+        };
+        ProfileStatusText.Text = $"{ProfileTypeCombo.Text} profili için uygulamanı seç, sonra Kaydet'e bas.";
+        ProfilePathBox.Focus();
     }
 
     private async Task ScanGamesAsync(bool userInitiated)
@@ -1297,6 +1515,9 @@ public partial class MainWindow : Window
         ProfilePriorityProcessesBox.Text = "";
         ProfileProtectedProcessesBox.Text = "obs64,Discord,RTSS,MSIAfterburner";
         ProfileBackgroundBox.Text = "";
+        ProfileCs2MaxPingCombo.SelectedValue = "0";
+        ProfileLimitBackgroundUploadCheckBox.IsChecked = false;
+        ProfileBackgroundUploadLimitCombo.SelectedValue = "3";
         ProfileModeCombo.SelectedValue = PowerMode.StablePerformance;
         ProfileDnsCombo.SelectedValue = GameDnsMode.Unchanged;
         ProfileRestoreCheckBox.IsChecked = false;
@@ -1344,6 +1565,9 @@ public partial class MainWindow : Window
         profile.DnsMode = ProfileDnsCombo.SelectedValue is GameDnsMode dnsMode ? dnsMode : GameDnsMode.Unchanged;
         profile.IconPath = _gameDiscovery.GetIconPath(profile.ExecutablePath);
         profile.BackgroundProcesses = ProfileBackgroundBox.Text.Trim();
+        profile.Cs2MaxMatchmakingPing = int.TryParse(ProfileCs2MaxPingCombo.SelectedValue?.ToString(), out var cs2Ping) ? cs2Ping : 0;
+        profile.LimitBackgroundUpload = ProfileLimitBackgroundUploadCheckBox.IsChecked == true;
+        profile.BackgroundUploadLimitMbps = int.TryParse(ProfileBackgroundUploadLimitCombo.SelectedValue?.ToString(), out var uploadLimit) ? uploadLimit : 3;
         profile.RestoreClosedApps = ProfileRestoreCheckBox.IsChecked == true;
         if (!_profiles.Contains(profile)) AddProfile(profile);
         _gameProfiles.Save(_profiles);
@@ -1351,6 +1575,7 @@ public partial class MainWindow : Window
         ProfilesGrid.SelectedItem = profile;
         ProfilesGrid.ScrollIntoView(profile);
         SetProfileIcon(profile.IconPath);
+        RefreshDashboardGameProfiles();
         RefreshTrayProfiles();
     }
 
@@ -1361,6 +1586,7 @@ public partial class MainWindow : Window
         if (answer != MessageBoxResult.Yes) return;
         _profiles.Remove(profile);
         _gameProfiles.Save(_profiles);
+        RefreshDashboardGameProfiles();
         RefreshTrayProfiles();
         NewProfileButton_Click(sender, e);
     }
@@ -1377,6 +1603,9 @@ public partial class MainWindow : Window
         ProfileModeCombo.SelectedValue = profile.Mode;
         ProfileDnsCombo.SelectedValue = profile.DnsMode;
         ProfileBackgroundBox.Text = profile.BackgroundProcesses;
+        ProfileCs2MaxPingCombo.SelectedValue = profile.Cs2MaxMatchmakingPing.ToString(CultureInfo.InvariantCulture);
+        ProfileLimitBackgroundUploadCheckBox.IsChecked = profile.LimitBackgroundUpload;
+        ProfileBackgroundUploadLimitCombo.SelectedValue = profile.BackgroundUploadLimitMbps.ToString(CultureInfo.InvariantCulture);
         ProfileRestoreCheckBox.IsChecked = profile.RestoreClosedApps;
         UpdateProfilePolicyUi();
         SetProfileIcon(profile.IconPath);
@@ -1404,7 +1633,8 @@ public partial class MainWindow : Window
     {
         if (ProfilePriorityPolicyCheckBox is null || PriorityPolicyFieldsPanel is null ||
             LegacyProfileSettingsPanel is null || ProfilePolicyHintText is null ||
-            ProfileBackgroundLabelText is null || ProfileBackgroundHintText is null || ProfileBackgroundBox is null) return;
+            ProfileBackgroundLabelText is null || ProfileBackgroundHintText is null || ProfileBackgroundBox is null ||
+            ProfileLimitBackgroundUploadCheckBox is null || ProfileBackgroundUploadLimitCombo is null || ProfileBackgroundUploadHintText is null) return;
         var priorityPolicy = ProfilePriorityPolicyCheckBox.IsChecked == true;
         PriorityPolicyFieldsPanel.Visibility = priorityPolicy ? Visibility.Visible : Visibility.Collapsed;
         LegacyProfileSettingsPanel.Visibility = priorityPolicy ? Visibility.Collapsed : Visibility.Visible;
@@ -1422,6 +1652,9 @@ public partial class MainWindow : Window
         ProfileBackgroundHintText.Text = priorityPolicy
             ? "Yalnızca yazdığın uygulamalar Below Normal olur; sistem süreçleri korunur."
             : "Listelenen işlemler eski profil davranışıyla kapatılır; yeniden açma seçeneği aşağıdadır.";
+        ProfileLimitBackgroundUploadCheckBox.Visibility = priorityPolicy ? Visibility.Visible : Visibility.Collapsed;
+        ProfileBackgroundUploadLimitCombo.Visibility = priorityPolicy ? Visibility.Visible : Visibility.Collapsed;
+        ProfileBackgroundUploadHintText.Visibility = priorityPolicy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void LaunchProfileButton_Click(object sender, RoutedEventArgs e)
@@ -1454,10 +1687,20 @@ public partial class MainWindow : Window
 
     private async void ProfileTimer_Tick(object? sender, EventArgs e)
     {
-        if (_profilePollBusy || (!_gameProfiles.IsActive && ProfileMonitoringCheckBox.IsChecked != true)) return;
+        if (_profilePollBusy) return;
         _profilePollBusy = true;
         try
         {
+            var pendingPing = await _netOpt.ApplyPendingCs2PingAsync();
+            if (pendingPing is not null)
+            {
+                SelectCs2PingLimit(pendingPing.MaxPingMs);
+                ApplyRecommendedCs2PingToProfiles(pendingPing.MaxPingMs);
+                Cs2PingLimitStatusText.Text = $"Ölçülen en yakın POP: {pendingPing.BestPop.ToUpperInvariant()} • {pendingPing.BestPingMs} ms. {pendingPing.MaxPingMs} ms sınırı kaydedildi ve sonraki CS2 açılışında kullanılacak.";
+                ShowToast("CS2 ping sınırı kaydedildi", Cs2PingLimitStatusText.Text, ToastKind.Success);
+            }
+
+            if (!_gameProfiles.IsActive && ProfileMonitoringCheckBox.IsChecked != true) return;
             var message = await _gameProfiles.PollAsync(_profiles);
             if (!string.IsNullOrWhiteSpace(message))
             {
@@ -1930,6 +2173,7 @@ public partial class MainWindow : Window
             if (await RestoreDnsBackupAsync(AppPaths.WireSockDnsBackupPath))
                 _logger.Log("DNS kurtarma", "Önceki oturumdan kalan DNS yedeği geri yüklendi.", true, null);
         }
+        await _netOpt.RemoveStaleBackgroundUploadLimitsAsync();
     }
 
     private async Task<bool> RestoreDnsBackupAsync(string backupPath)

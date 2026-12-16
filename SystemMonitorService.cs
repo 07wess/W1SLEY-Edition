@@ -10,13 +10,20 @@ public sealed class SystemMonitorService
     private ulong _previousKernel;
     private ulong _previousUser;
     private DateTime _lastGpuQuery = DateTime.MinValue;
+    private DateTime _lastCpuTemperatureQuery = DateTime.MinValue;
     private GpuData _gpu = new("Algılanmadı", null, null, null, null, null, null, null);
+    private CpuTemperatureData _cpuTemperature = new(null, "CPU sıcaklık sensörü Windows'a sunulmuyor");
 
     public async Task<SystemSnapshot> CaptureAsync()
     {
         var cpu = ReadCpuUsage();
         var memory = ReadMemory();
         var mhzTask = Task.Run(ReadCpuMhz);
+        if (DateTime.UtcNow - _lastCpuTemperatureQuery > TimeSpan.FromSeconds(5))
+        {
+            _lastCpuTemperatureQuery = DateTime.UtcNow;
+            _cpuTemperature = await Task.Run(ReadCpuTemperature);
+        }
         if (DateTime.UtcNow - _lastGpuQuery > TimeSpan.FromSeconds(5))
         {
             _lastGpuQuery = DateTime.UtcNow;
@@ -28,8 +35,8 @@ public sealed class SystemMonitorService
         {
             CpuPercent = cpu,
             CpuMhz = mhz,
-            CpuTemperature = null,
-            CpuTemperatureSource = "CPU sensörü firmware tarafından paylaşılmıyor",
+            CpuTemperature = _cpuTemperature.Value,
+            CpuTemperatureSource = _cpuTemperature.Source,
             MemoryPercent = memory.Percent,
             UsedMemoryMb = memory.UsedMb,
             TotalMemoryMb = memory.TotalMb,
@@ -120,6 +127,103 @@ public sealed class SystemMonitorService
         finally { Marshal.FreeHGlobal(buffer); }
     }
 
+    private static CpuTemperatureData ReadCpuTemperature()
+    {
+        // Prefer real CPU package/core sensors exposed by an already-installed
+        // hardware monitor. This reads its WMI data only; it does not install a driver.
+        foreach (var namespacePath in new[] { @"root\LibreHardwareMonitor", @"root\OpenHardwareMonitor" })
+        {
+            var fromProvider = ReadHardwareMonitorCpuTemperature(namespacePath);
+            if (fromProvider.Value is not null) return fromProvider;
+        }
+
+        // Some systems expose a processor probe through the Windows thermal WMI classes.
+        var fromProbe = ReadCpuProbeTemperature();
+        return fromProbe.Value is not null
+            ? fromProbe
+            : new(null, "CPU sensörü Windows'a sunulmuyor");
+    }
+
+    private static CpuTemperatureData ReadHardwareMonitorCpuTemperature(string namespacePath)
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                namespacePath,
+                "SELECT Name, Value FROM Sensor WHERE SensorType='Temperature'");
+            using var results = searcher.Get();
+            var sensors = new List<(string Name, double Value)>();
+            foreach (ManagementObject sensor in results)
+            {
+                using (sensor)
+                {
+                    var name = Convert.ToString(sensor["Name"]) ?? "";
+                    var rawValue = sensor["Value"];
+                    if (rawValue is null or DBNull || !IsCpuTemperatureSensor(name)) continue;
+                    var value = Convert.ToDouble(rawValue);
+                    if (value is >= 1 and <= 125) sensors.Add((name, value));
+                }
+            }
+
+            if (sensors.Count == 0) return new(null, "Sensör sağlayıcısı CPU sıcaklığı bildirmiyor");
+
+            var packageSensor = sensors.FirstOrDefault(sensor =>
+                sensor.Name.Contains("package", StringComparison.OrdinalIgnoreCase) ||
+                sensor.Name.Contains("tctl", StringComparison.OrdinalIgnoreCase) ||
+                sensor.Name.Contains("tdie", StringComparison.OrdinalIgnoreCase));
+            var selected = packageSensor.Name is not null ? packageSensor : sensors.MaxBy(sensor => sensor.Value);
+            var source = namespacePath.EndsWith("LibreHardwareMonitor", StringComparison.OrdinalIgnoreCase)
+                ? "LibreHardwareMonitor • " + selected.Name
+                : "Open Hardware Monitor • " + selected.Name;
+            return new(selected.Value, source);
+        }
+        catch
+        {
+            return new(null, "Sensör sağlayıcısı bulunamadı");
+        }
+    }
+
+    private static CpuTemperatureData ReadCpuProbeTemperature()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(
+                @"root\cimv2",
+                "SELECT Name, Description, CurrentReading FROM Win32_TemperatureProbe WHERE CurrentReading IS NOT NULL");
+            using var results = searcher.Get();
+            foreach (ManagementObject probe in results)
+            {
+                using (probe)
+                {
+                    var name = $"{Convert.ToString(probe["Name"])} {Convert.ToString(probe["Description"])}";
+                    if (!IsCpuTemperatureSensor(name) || probe["CurrentReading"] is null or DBNull) continue;
+
+                    var rawValue = Convert.ToDouble(probe["CurrentReading"]);
+                    var celsius = rawValue > 200 ? rawValue / 10d - 273.15d : rawValue;
+                    if (celsius is >= 1 and <= 125) return new(celsius, "Windows işlemci sıcaklık probu");
+                }
+            }
+        }
+        catch { }
+
+        return new(null, "Windows işlemci sıcaklık probu bulunamadı");
+    }
+
+    private static bool IsCpuTemperatureSensor(string name)
+    {
+        if (name.Contains("gpu", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("graphics", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("video", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("vram", StringComparison.OrdinalIgnoreCase)) return false;
+
+        return name.Contains("cpu", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("processor", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("core", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("package", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("tctl", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("tdie", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static async Task<GpuData> ReadNvidiaGpuAsync()
     {
         try
@@ -128,17 +232,23 @@ public sealed class SystemMonitorService
             if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.Output)) return new("Algılanmadı", null, null, null, null, null, null, null);
             var values = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)[0].Split(',').Select(value => value.Trim()).ToArray();
             return values.Length >= 8
-                ? new(values[0], ParseInt(values[1]), ParseInt(values[2]), ParseLong(values[3]), ParseLong(values[4]), ParseInt(values[5]), ParseInt(values[6]), ParseDouble(values[7]))
+                ? new(values[0], ParseInt(values[1]), ParseTemperature(values[2]), ParseLong(values[3]), ParseLong(values[4]), ParseInt(values[5]), ParseInt(values[6]), ParseDouble(values[7]))
                 : new(values[0], null, null, null, null, null, null, null);
         }
         catch { return new("Algılanmadı", null, null, null, null, null, null, null); }
     }
 
     private static int? ParseInt(string value) => int.TryParse(value, out var parsed) ? parsed : null;
+    private static int? ParseTemperature(string value)
+    {
+        var temperature = ParseDouble(value);
+        return temperature is >= -20 and <= 150 ? (int)Math.Round(temperature.Value) : null;
+    }
     private static long? ParseLong(string value) => long.TryParse(value, out var parsed) ? parsed : null;
     private static double? ParseDouble(string value) => double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
 
     private sealed record GpuData(string Name, int? Usage, int? Temp, long? Used, long? Total, int? CoreClock, int? MemoryClock, double? PowerWatts);
+    private sealed record CpuTemperatureData(double? Value, string Source);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FileTime
