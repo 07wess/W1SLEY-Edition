@@ -36,28 +36,33 @@
         <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
 
         <LinearGradientBrush x:Key="CardSurfaceBrush" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#1A202B" Offset="0" />
-            <GradientStop Color="#121721" Offset="1" />
+            <GradientStop Color="#19202C" Offset="0" />
+            <GradientStop Color="#111620" Offset="1" />
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="ActiveNavSurfaceBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#301A26" Offset="0" />
-            <GradientStop Color="#1C1821" Offset="1" />
+            <GradientStop Color="#351A28" Offset="0" />
+            <GradientStop Color="#1B1823" Offset="1" />
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="HeroCrimsonBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#281720" Offset="0" />
-            <GradientStop Color="#141923" Offset="1" />
+            <GradientStop Color="#2B1622" Offset="0" />
+            <GradientStop Color="#141924" Offset="1" />
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="HeroCyanBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#142631" Offset="0" />
-            <GradientStop Color="#131923" Offset="1" />
+            <GradientStop Color="#132835" Offset="0" />
+            <GradientStop Color="#121822" Offset="1" />
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#A31F40" Offset="0" />
+            <GradientStop Color="#B32045" Offset="0" />
             <GradientStop Color="#DC2E58" Offset="1" />
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="AccentGradientHoverBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#C72750" Offset="0" />
+            <GradientStop Color="#EE3E69" Offset="1" />
         </LinearGradientBrush>
 
         <Style TargetType="Window">
@@ -96,15 +101,18 @@
 
         <Style x:Key="CardStyle" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource CardSurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="#2D3746" />
+            <Setter Property="BorderBrush" Value="#2C3647" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="CornerRadius" Value="16" />
             <Setter Property="Padding" Value="18" />
             <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
             <Setter Property="RenderTransform">
                 <Setter.Value><TranslateTransform /></Setter.Value>
             </Setter>
             <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="#425068" />
+                </Trigger>
                 <EventTrigger RoutedEvent="Mouse.MouseEnter">
                     <BeginStoryboard HandoffBehavior="SnapshotAndReplace">
                         <Storyboard>
@@ -206,10 +214,11 @@
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="NavSurface" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="9">
+                        <Border x:Name="NavSurface" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1" CornerRadius="10">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="4" />
@@ -219,7 +228,7 @@
                                 <Border x:Name="NavIconSurface" Grid.Column="1" Width="30" Height="30" CornerRadius="9"
                                         Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
                                         Margin="10,0,0,0" HorizontalAlignment="Left" />
-                                <ContentPresenter Grid.Column="1" Margin="11,0,10,0" VerticalAlignment="Center" />
+                                <ContentPresenter Grid.Column="1" Margin="11,0,10,0" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -265,8 +274,8 @@
 
         <Style TargetType="Button">
             <Setter Property="Foreground" Value="White" />
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-            <Setter Property="BorderBrush" Value="#C43556" />
+            <Setter Property="Background" Value="{StaticResource AccentGradientBrush}" />
+            <Setter Property="BorderBrush" Value="#E04469" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="16,9" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -278,7 +287,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="9"
+                                CornerRadius="10"
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
@@ -288,8 +297,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource AccentBrightBrush}" />
-                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#F04D73" />
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource AccentGradientHoverBrush}" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#F66387" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.78" />
@@ -328,9 +337,9 @@
         </Style>
 
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="#181C24" />
-            <Setter Property="BorderBrush" Value="#313644" />
-            <Setter Property="Foreground" Value="#E6E9F0" />
+            <Setter Property="Background" Value="#161B25" />
+            <Setter Property="BorderBrush" Value="#303A4B" />
+            <Setter Property="Foreground" Value="#E8ECF4" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -338,7 +347,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="9"
+                                CornerRadius="10"
                                 Padding="{TemplateBinding Padding}"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
@@ -348,8 +357,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="#212632" />
-                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#485064" />
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#202736" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#4C5A72" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.78" />

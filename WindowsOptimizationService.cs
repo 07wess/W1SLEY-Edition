@@ -16,9 +16,6 @@ public sealed class WindowsOptimizationService
     [DllImport("psapi.dll", SetLastError = true)]
     private static extern bool EmptyWorkingSet(IntPtr hProcess);
 
-    [DllImport("ntdll.dll")]
-    private static extern int NtSetSystemInformation(int systemInformationClass, ref int systemInformation, int systemInformationLength);
-
     public WindowsOptimizationService(ActionLogger logger)
     {
         _logger = logger;
@@ -975,8 +972,7 @@ public sealed class WindowsOptimizationService
                 }
             }
 
-            var purgeCommand = 4; // MemoryPurgeStandbyList
-            NtSetSystemInformation(80, ref purgeCommand, sizeof(int));
+            MemoryOptimizationService.TryPurgeStandbyList();
             GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         }
         catch { }

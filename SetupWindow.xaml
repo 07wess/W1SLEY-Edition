@@ -29,7 +29,7 @@
                     <TextBlock Text="W1SLEY" FontSize="11.5" FontWeight="Bold" />
                     <TextBlock Text="  /  İLK KURULUM" FontSize="10" Foreground="#7A8090" />
                     <Border Background="#1D1419" BorderBrush="#492331" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="9,0,0,0">
-                        <TextBlock Text="v0.4.11" FontSize="9" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
+                        <TextBlock Text="v0.4.12" FontSize="9" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
                 <Border Grid.Column="2" Background="#13221C" BorderBrush="#295B44" BorderThickness="1" CornerRadius="10" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
@@ -64,7 +64,7 @@
                 <Image Source="pack://application:,,,/Assets/w1sley-logo-256.png" Margin="8" />
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock Text="W1SLEY EDITION • v0.4.11" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentSoftBrush}" />
+                <TextBlock Text="W1SLEY EDITION • v0.4.12" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentSoftBrush}" />
                 <TextBlock Text="İlk Kurulum ve Sistem Analizi" FontSize="27" FontWeight="Bold" Margin="0,3,0,0" />
             </StackPanel>
             <Border Grid.Column="2" Background="#13221C" BorderBrush="#295B44" BorderThickness="1" CornerRadius="16" Padding="14,8" VerticalAlignment="Center">

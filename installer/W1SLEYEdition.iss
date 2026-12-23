@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.4.11"
+  #define MyAppVersion "0.4.12"
 #endif
 
 #define MyAppName "W1SLEY Edition"
@@ -19,7 +19,7 @@ OutputDir=..\artifacts\v{#MyAppVersion}\installer
 OutputBaseFilename=W1SLEY-Edition-Setup-x64
 SetupIconFile=..\Assets\w1sley.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
-Compression=lzma2/ultra64
+Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin

@@ -12,9 +12,9 @@
     <RootNamespace>W1sleyEdition</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\w1sley.ico</ApplicationIcon>
-    <Version>0.4.11</Version>
-    <AssemblyVersion>0.4.11.0</AssemblyVersion>
-    <FileVersion>0.4.11.0</FileVersion>
+    <Version>0.4.12</Version>
+    <AssemblyVersion>0.4.12.0</AssemblyVersion>
+    <FileVersion>0.4.12.0</FileVersion>
     <Authors>W1SLEY Edition contributors</Authors>
     <Description>Windows 11 performans, uygulama profilleri, sistem sağlığı ve geri alma merkezi.</Description>
     <Product>W1SLEY Edition</Product>

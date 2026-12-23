@@ -37,7 +37,7 @@
                     <TextBlock Text="W1SLEY" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" />
                     <TextBlock Text="  /  EDITION" FontSize="10" Foreground="#7A8090" VerticalAlignment="Center" />
                     <Border Background="#1D1419" BorderBrush="#492331" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="AppVersionText" Text="v0.4.11" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
+                        <TextBlock x:Name="AppVersionText" Text="v0.4.12" FontSize="10" Foreground="{StaticResource AccentSoftBrush}" FontWeight="Bold" />
                     </Border>
                 </StackPanel>
 
@@ -74,14 +74,23 @@
             </Grid>
         </Border>
 
-        <!-- Low-contrast crimson ambient light behind the workspace -->
+        <!-- Low-contrast dual-tone ambient light behind the workspace -->
         <Grid Grid.Row="1" IsHitTestVisible="False" ClipToBounds="True">
-            <Ellipse Width="820" Height="820" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-390,-320,0" Opacity="0.55">
+            <Ellipse Width="840" Height="840" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-390,-320,0" Opacity="0.58">
                 <Ellipse.Fill>
                     <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                        <GradientStop Color="#22A31F40" Offset="0" />
-                        <GradientStop Color="#10A31F40" Offset="0.42" />
+                        <GradientStop Color="#24A31F40" Offset="0" />
+                        <GradientStop Color="#12A31F40" Offset="0.42" />
                         <GradientStop Color="#00A31F40" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse Width="640" Height="640" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="140,0,0,-340" Opacity="0.38">
+                <Ellipse.Fill>
+                    <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+                        <GradientStop Color="#184DD0E1" Offset="0" />
+                        <GradientStop Color="#0A4DD0E1" Offset="0.45" />
+                        <GradientStop Color="#004DD0E1" Offset="1" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
             </Ellipse>
@@ -164,12 +173,16 @@
                                 <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE765;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" /><TextBlock Text="Kısayol Ayarları" VerticalAlignment="Center" /></StackPanel>
                             </RadioButton>
                             <RadioButton x:Name="UpdatesNav" GroupName="MainNavigation" Tag="12" Style="{StaticResource SidebarNavButton}" Checked="NavigationButton_Checked">
-                                <Grid Width="192">
+                                <Grid HorizontalAlignment="Stretch">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE895;" FontSize="15" Width="28" TextAlignment="Center" VerticalAlignment="Center" />
-                                        <TextBlock Text="Güncelleme Merkezi" VerticalAlignment="Center" />
+                                        <TextBlock Text="Güncelleme Merkezi" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Border x:Name="SidebarUpdateBadge" Background="{StaticResource AccentBrightBrush}" CornerRadius="7" Padding="6,1.5" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <Border Grid.Column="1" x:Name="SidebarUpdateBadge" Background="{StaticResource AccentBrightBrush}" CornerRadius="7" Padding="6,1.5" Margin="6,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
                                         <TextBlock Text="YENİ" FontSize="8.5" FontWeight="Bold" Foreground="White" />
                                     </Border>
                                 </Grid>
@@ -189,7 +202,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="Güvenli yapılandırma" FontSize="11.5" FontWeight="SemiBold" />
-                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.11 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
+                                <TextBlock x:Name="SidebarVersionText" Text="v0.4.12 • Doğrulanmış modlar" FontSize="10" Foreground="#7A8191" Margin="0,1.5,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -1068,7 +1081,7 @@
                                         <StackPanel>
                                             <TextBlock Text="OTOMATİK OYUN KÜTÜPHANESİ" Style="{StaticResource KickerText}" />
                                             <TextBlock Text="Bulunan Oyunlar" FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" />
-                                            <TextBlock x:Name="GameScanStatusText" Text="Steam, Epic ve oyun klasörleri taranıyor…" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
+                                            <TextBlock x:Name="GameScanStatusText" Text="Steam, Epic ve oyun klasörleri taranıyor…" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,12,0" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                                             <Button Content="Tümünü Seç" Style="{StaticResource CompactButton}" Click="SelectAllGamesButton_Click" Margin="0,0,7,0" />
@@ -1387,7 +1400,7 @@
                                             <TextBlock Text="CS2 eşleştirme ping sınırını ve Windows ağ ayarlarını yönet. Ağ yolu ve sunucu mesafesi ISS tarafından belirlenir." Foreground="{StaticResource MutedBrush}" Margin="0,3,20,0" />
                                         </StackPanel>
                                         <Border Grid.Column="2" Background="#13221C" BorderBrush="#285842" BorderThickness="1" CornerRadius="10" Padding="12,8" VerticalAlignment="Center">
-                                            <TextBlock x:Name="ActiveDnsStatusText" Text="Aktif DNS: Okunuyor…" Foreground="#83E5B6" FontSize="12" FontWeight="Bold" />
+                                            <TextBlock x:Name="ActiveDnsStatusText" Text="Aktif DNS: Okunuyor…" Foreground="#83E5B6" FontSize="12" FontWeight="Bold" TextWrapping="Wrap" />
                                         </Border>
                                     </Grid>
                                 </Border>
@@ -1481,7 +1494,7 @@
                                             <TextBlock Text="PC AĞ YOLU DENETİMİ" Style="{StaticResource KickerText}" Foreground="{StaticResource CyanBrush}" />
                                             <TextBlock Text="Modem ve internet gecikmesini karşılaştır" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
                                             <TextBlock Text="Modem ölçümü Wi-Fi / yerel ağ sorunlarını, 1.1.1.1 ölçümü genel internet yolunu gösterir. Bu sonuçlar CS2 sunucu ping'i değildir; ISS rotasını değerlendirmeye yardımcı olur." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,18,0" FontSize="11.5" />
-                                            <TextBlock x:Name="NetworkPathStatusText" Text="Henüz ölçüm yapılmadı." Foreground="{StaticResource AccentSoftBrush}" Margin="0,8,0,0" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="NetworkPathStatusText" Text="Henüz ölçüm yapılmadı." Foreground="{StaticResource AccentSoftBrush}" TextWrapping="Wrap" Margin="0,8,20,0" FontSize="11.5" />
                                         </StackPanel>
                                         <Button x:Name="NetworkPathScanButton" Grid.Column="1" Content="Bağlantıyı ölç" Click="MeasureNetworkPath_Click" Padding="14,9" VerticalAlignment="Center" />
                                     </Grid>
@@ -1494,7 +1507,7 @@
                                             <TextBlock Text="CS2 MATCHMAKING" Style="{StaticResource KickerText}" />
                                             <TextBlock Text="Yüksek ping'li sunucuları ele" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />
                                             <TextBlock Text="Ölçüm için CS2 kapalı olmalı; W1SLEY oyunu açar ve kendi SDR ping listesini okur. En yakın POP'a 10 ms pay eklenir; sınır oyun kapandıktan sonra sonraki açılışa yazılır. CS2 belirli bir şehre zorlanmaz." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,20,0" FontSize="12" />
-                                            <TextBlock x:Name="Cs2PingLimitStatusText" Text="CS2 ayarı okunuyor…" Foreground="{StaticResource AccentSoftBrush}" Margin="0,8,0,0" FontSize="11.5" />
+                                            <TextBlock x:Name="Cs2PingLimitStatusText" Text="CS2 ayarı okunuyor…" Foreground="{StaticResource AccentSoftBrush}" TextWrapping="Wrap" Margin="0,8,20,0" FontSize="11.5" />
                                         </StackPanel>
                                         <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
                                             <ComboBox x:Name="Cs2MaxPingCombo" Width="124" Margin="0,0,8,0" SelectedValuePath="Tag">
@@ -1734,7 +1747,7 @@
                                             <TextBlock Text="SİSTEM HAFİFLETME &amp; RAM KORUMASI" Style="{StaticResource KickerText}" />
                                             <TextBlock Text="Windows Boşta RAM ve Servis Optimizasyonu" FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="Arka planda kaynak tüketen gizli servisleri, Edge süreçlerini ve gereksiz gecikmeleri güvenle optimize eder." Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
-                                            <TextBlock x:Name="WinOptStatusText" Text="Tüm ayarlar %100 güvenlidir ve tek tıkla orijinal haline geri döndürülebilir." Foreground="#81D4FA" FontSize="11" Margin="0,4,0,0" />
+                                            <TextBlock x:Name="WinOptStatusText" Text="Tüm ayarlar %100 güvenlidir ve tek tıkla orijinal haline geri döndürülebilir." Foreground="#81D4FA" FontSize="11" TextWrapping="Wrap" Margin="0,4,16,0" />
                                         </StackPanel>
                                     </Grid>
                                     <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="62,12,0,0">
@@ -1888,7 +1901,7 @@
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="0,0,6,0">
                                         <StackPanel>
                                             <TextBlock Text="MEVCUT SÜRÜM" Style="{StaticResource KickerText}" />
-                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.11" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
+                                            <TextBlock x:Name="UpdateCurrentVersionText" Text="v0.4.12" FontSize="22" FontWeight="Bold" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </Border>
                                     <Border Style="{StaticResource InsetCardStyle}" Margin="6,0">
@@ -1989,7 +2002,7 @@
                 <Grid Grid.Row="3">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Ellipse Width="6" Height="6" Fill="{StaticResource AccentBrightBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <TextBlock x:Name="FooterStatusText" Text="Hazır" Foreground="{StaticResource MutedBrush}" FontSize="11" VerticalAlignment="Center" />
+                        <TextBlock x:Name="FooterStatusText" Text="Hazır" Foreground="{StaticResource MutedBrush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <TextBlock Text="W1SLEY EDITION  /  PROTECTED PERFORMANCE" Foreground="#4E5362" FontSize="9.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>

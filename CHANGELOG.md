@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## v0.4.12
+
+- CS2 SDR ping ölçümü (`Ölç ve otomatik sınırla`) artık CS2'nin açılışta otomatik yazdığı `[SteamNetSockets] Ping location:` satırlarını doğrudan okuyarak en yakın POP noktasını ve önerilen ping sınırını doğru belirler.
+- Zorla RAM temizliği ve Windows Optimize içindeki standby RAM temizliği artık `SeProfileSingleProcessPrivilege` yetkisini etkinleştirerek `NTSTATUS 0xC0000061` hatasını çözer.
+- Arayüz cilalandı: kart hover kenarlıkları, gradyan ana butonlar, çift tonlu arka plan ışığı, sol menüdeki `YENİ` güncelleme rozetinin kesilme hatası ve taşan durum metinleri (`TextWrapping`) düzeltildi.
+- Kurulum paketi sıkıştırması `lzma2/fast` olarak güncellenerek uygulama içi güncelleme kurulum süresi belirgin şekilde hızlandırıldı.
+
 ## v0.4.11
 
 - Güncelleme dosyaları artık tek tek karşılaştırılır; aynı olan çalışma zamanı dosyaları atlanır, kilitli dosyalar için güvenli yeniden deneme ve atomic/copy yedeği kullanılır.

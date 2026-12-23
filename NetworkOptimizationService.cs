@@ -256,7 +256,7 @@ public sealed class NetworkOptimizationService
             if (newLog.Length == 0) continue;
             var newText = newLog.ToString();
             var measurements = ParseCs2SdrPingLines(newText);
-            if (measurements.Count == 0 || !newText.Contains("Measured RTT", StringComparison.OrdinalIgnoreCase))
+            if (measurements.Count == 0)
             {
                 lastLength = currentLength;
                 stableReads = 0;
@@ -627,13 +627,36 @@ public sealed class NetworkOptimizationService
 
     private static List<(string Pop, int PingMs)> ParseCs2SdrPingLines(string text)
     {
-        var matches = Regex.Matches(text, @"(?im)^\s{1,}(?<pop>[a-z0-9]{2,8})\s*:\s*(?<ping>\d+(?:\.\d+)?)\s*ms\b");
         var entries = new List<(string Pop, int PingMs)>();
-        foreach (Match match in matches)
+
+        // 1) Primary format emitted automatically by CS2 SteamNetSockets after startup ping measurement:
+        //    [SteamNetSockets] Ping location: dvie=48+4,vie=49+4,dfra=51+5,ams=52+5,waw=60+6/62+4,...
+        var pingLocationLines = Regex.Matches(text, @"(?im)Ping location:\s*(?<payload>[^\r\n]+)");
+        foreach (Match lineMatch in pingLocationLines)
         {
-            if (!double.TryParse(match.Groups["ping"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ping) || ping is < 0 or > 1000) continue;
-            entries.Add((match.Groups["pop"].Value, (int)Math.Round(ping)));
+            var payload = lineMatch.Groups["payload"].Value;
+            var popMatches = Regex.Matches(payload, @"(?<![a-z0-9/])(?<pop>[a-z][a-z0-9]{1,7})=(?<ping>\d+(?:\.\d+)?)\+");
+            foreach (Match popMatch in popMatches)
+            {
+                if (!double.TryParse(popMatch.Groups["ping"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ping) || ping is < 0 or > 1000)
+                    continue;
+                entries.Add((popMatch.Groups["pop"].Value, (int)Math.Round(ping)));
+            }
         }
+
+        // 2) Fallback format from explicit `net_print_sdr_ping_times` ("Measured RTT" table):
+        //    vie: 49 ms
+        if (entries.Count == 0 && text.Contains("Measured RTT", StringComparison.OrdinalIgnoreCase))
+        {
+            var matches = Regex.Matches(text, @"(?im)^\s{1,}(?<pop>[a-z0-9]{2,8})\s*:\s*(?<ping>\d+(?:\.\d+)?)\s*ms\b");
+            foreach (Match match in matches)
+            {
+                if (!double.TryParse(match.Groups["ping"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ping) || ping is < 0 or > 1000)
+                    continue;
+                entries.Add((match.Groups["pop"].Value, (int)Math.Round(ping)));
+            }
+        }
+
         return entries;
     }
 
