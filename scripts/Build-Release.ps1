@@ -4,10 +4,15 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version = '0.1.0',
 
-    [switch]$BuildInstaller
+    [switch]$BuildInstaller,
+
+    [switch]$InstallerOnly
 )
 
 $ErrorActionPreference = 'Stop'
+if ($InstallerOnly -and -not $BuildInstaller) {
+    throw 'InstallerOnly kullanıldığında BuildInstaller da verilmelidir.'
+}
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $projectPath = Join-Path $projectRoot 'W1sleyEdition.csproj'
 $artifactsPath = Join-Path $projectRoot 'artifacts'
@@ -28,7 +33,9 @@ dotnet publish $projectPath `
     --output $publishPath
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish başarısız oldu.' }
 
-Compress-Archive -Path (Join-Path $publishPath '*') -DestinationPath $portableZip -CompressionLevel Optimal -Force
+if (-not $InstallerOnly) {
+    Compress-Archive -Path (Join-Path $publishPath '*') -DestinationPath $portableZip -CompressionLevel Optimal -Force
+}
 
 if ($BuildInstaller) {
     $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
@@ -45,7 +52,10 @@ if ($BuildInstaller) {
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup derlemesi başarısız oldu.' }
 }
 
-$releaseFiles = @($portableZip | Get-Item)
+$releaseFiles = @()
+if (-not $InstallerOnly -and (Test-Path -LiteralPath $portableZip)) {
+    $releaseFiles += Get-Item -LiteralPath $portableZip
+}
 $installerPath = Join-Path $versionArtifactsPath 'installer'
 if (Test-Path $installerPath) {
     $releaseFiles += Get-ChildItem -Path $installerPath -File -Filter '*.exe'

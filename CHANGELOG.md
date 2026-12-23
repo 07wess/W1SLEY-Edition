@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## v0.4.11
+
+- Güncelleme dosyaları artık tek tek karşılaştırılır; aynı olan çalışma zamanı dosyaları atlanır, kilitli dosyalar için güvenli yeniden deneme ve atomic/copy yedeği kullanılır.
+- Güncelleme sırasında ilerleme penceresi gösterilir ve aynı klasördeki artık süreçler ile çift açılma çakışmaları engellenir.
+- Taşınabilir güncelleme yarıda kalırsa değiştirilen dosyalar yedekten geri alınır; uygulama başarı veya hata sonucunu yeniden açıldığında gösterir.
+- Eski sürümlerin ilk geçişte kilitli çalışma zamanı dosyalarına takılmaması için v0.4.11 GitHub yayını kurulum paketi üzerinden yapılır.
+
 ## v0.4.10
 
 - Özel kartında kayıtlı ve etkin profil yoksa uyarı bildirimi yerine Uygulama Profilleri sayfası açılır.

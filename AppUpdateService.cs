@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace W1sleyEdition;
 
@@ -84,7 +85,7 @@ public sealed class AppUpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? "0.4.10" : $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
+            return v is null ? "0.4.11" : $"{v.Major}.{Math.Max(0, v.Minor)}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -93,7 +94,7 @@ public sealed class AppUpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? new Version(0, 4, 4) : new Version(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
+            return v is null ? new Version(0, 4, 11) : new Version(v.Major, Math.Max(0, v.Minor), Math.Max(0, v.Build));
         }
     }
 
@@ -334,7 +335,9 @@ public sealed class AppUpdateService
         var exePath = Environment.ProcessPath!;
         var scriptPath = Path.Combine(AppPaths.UpdatesDirectory, "apply-update.ps1");
         var manifestPath = Path.Combine(AppPaths.UpdatesDirectory, "update-manifest.json");
+        var updateResultPath = Path.Combine(AppPaths.UpdatesDirectory, "update-result.json");
         var updaterLogPath = Path.Combine(AppPaths.LogsDirectory, "updater.log");
+        var innoLogPath = Path.Combine(AppPaths.LogsDirectory, "inno-setup.log");
 
         var manifest = new
         {
@@ -344,8 +347,13 @@ public sealed class AppUpdateService
             ExePath = exePath,
             InstallKind = update.InstallKind.ToString(),
             TargetVersion = update.LatestVersionText,
-            LogPath = updaterLogPath
+            LogPath = updaterLogPath,
+            InnoLogPath = innoLogPath,
+            ResultPath = updateResultPath,
+            UpdaterMutexName = App.UpdaterRunningMutexName,
+            SingleInstanceMutexName = App.SingleInstanceMutexName
         };
+        try { if (File.Exists(updateResultPath)) File.Delete(updateResultPath); } catch { }
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, JsonOptions), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
 
         const string scriptContent = """
@@ -358,62 +366,366 @@ $ErrorActionPreference = 'Stop'
 $manifest = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
 function Write-UpdateLog([string]$msg) {
-    $line = "[{0}] {1}" -f (Get-Date -Format 'o'), $msg
-    Add-Content -LiteralPath $manifest.LogPath -Value $line -Encoding UTF8
+    try {
+        $line = "[{0}] {1}" -f (Get-Date -Format 'o'), $msg
+        Add-Content -LiteralPath $manifest.LogPath -Value $line -Encoding UTF8
+    }
+    catch { }
 }
 
-Write-UpdateLog "Güncelleme başlatıldı: v$($manifest.TargetVersion) ($($manifest.InstallKind))"
-
-for ($i = 0; $i -lt 120; $i++) {
-    $proc = Get-Process -Id $manifest.TargetPid -ErrorAction SilentlyContinue
-    if (-not $proc) { break }
-    Start-Sleep -Milliseconds 250
+function Write-UpdateResult([bool]$success, [string]$message) {
+    try {
+        $result = [pscustomobject]@{
+            Success = $success
+            TargetVersion = [string]$manifest.TargetVersion
+            Message = $message
+            CompletedAt = (Get-Date -Format 'o')
+        }
+        $json = $result | ConvertTo-Json -Depth 3
+        [System.IO.File]::WriteAllText($manifest.ResultPath, $json, [System.Text.Encoding]::UTF8)
+    }
+    catch { Write-UpdateLog "Güncelleme sonucu kaydedilemedi: $($_.Exception.Message)" }
 }
-Start-Sleep -Milliseconds 650
 
+$updaterMutex = $null
+$ownsUpdaterMutex = $false
 try {
-    if ($manifest.InstallKind -eq 'Installer') {
-        Write-UpdateLog "Inno Setup sessiz güncelleme çalıştırılıyor: $($manifest.PackagePath)"
-        $setupArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /DIR=`"$($manifest.AppDir)`""
-        $setupProc = Start-Process -FilePath $manifest.PackagePath -ArgumentList $setupArgs -Wait -PassThru
-        Write-UpdateLog "Kurulum çıkış kodu: $($setupProc.ExitCode)"
-        if ($setupProc.ExitCode -ne 0) {
-            throw "Kurulum aracı hata kodu döndürdü: $($setupProc.ExitCode)"
-        }
+    $updaterMutex = New-Object System.Threading.Mutex($false, [string]$manifest.UpdaterMutexName)
+    try { $ownsUpdaterMutex = $updaterMutex.WaitOne(0) }
+    catch [System.Threading.AbandonedMutexException] { $ownsUpdaterMutex = $true }
+    if (-not $ownsUpdaterMutex) {
+        Write-UpdateLog "Başka bir güncelleme işlemi zaten çalışıyor; bu kopya sonlandırılıyor."
+        return
     }
-    else {
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $stageDir = Join-Path (Split-Path -Parent $manifest.PackagePath) 'stage'
-        if (Test-Path -LiteralPath $stageDir) {
-            Remove-Item -LiteralPath $stageDir -Recurse -Force
-        }
-        Write-UpdateLog "Taşınabilir paket açılıyor: $($manifest.PackagePath)"
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($manifest.PackagePath, $stageDir)
-
-        for ($attempt = 1; $attempt -le 10; $attempt++) {
-            try {
-                Copy-Item -Path (Join-Path $stageDir '*') -Destination $manifest.AppDir -Recurse -Force
-                break
-            }
-            catch {
-                if ($attempt -eq 10) { throw }
-                Start-Sleep -Milliseconds 500
-            }
-        }
-        if (Test-Path -LiteralPath $stageDir) {
-            Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue
-        }
-        Write-UpdateLog "Dosyalar hedef klasöre kopyalandı: $($manifest.AppDir)"
-    }
-
-    Remove-Item -LiteralPath $manifest.PackagePath -Force -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $ManifestPath -Force -ErrorAction SilentlyContinue
 }
 catch {
-    Write-UpdateLog "Güncelleme hatası: $($_.Exception.Message)"
+    Write-UpdateLog "Güncelleme kilidi alınamadı: $($_.Exception.Message)"
 }
 
-if (Test-Path -LiteralPath $manifest.ExePath) {
+$uiState = [hashtable]::Synchronized(@{
+    Title = "W1SLEY Edition v$($manifest.TargetVersion) Güncelleniyor"
+    Status = "Uygulama kapatılıyor, lütfen bekleyin…"
+    Close = $false
+})
+$uiRunspace = $null
+$uiPowerShell = $null
+
+function Set-UiStatus([string]$text) {
+    $uiState.Status = $text
+}
+
+function Start-UpdateSplash() {
+    try {
+        $uiRunspace = [runspacefactory]::CreateRunspace()
+        $uiRunspace.ApartmentState = 'STA'
+        $uiRunspace.ThreadOptions = 'ReuseThread'
+        $uiRunspace.Open()
+        $uiRunspace.SessionStateProxy.SetVariable('UiState', $uiState)
+
+        $script:uiPowerShell = [powershell]::Create()
+        $script:uiPowerShell.Runspace = $uiRunspace
+        [void]$script:uiPowerShell.AddScript({
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -AssemblyName System.Drawing
+            [System.Windows.Forms.Application]::EnableVisualStyles()
+
+            $form = New-Object System.Windows.Forms.Form
+            $form.Text = 'W1SLEY Edition Güncelleyici'
+            $form.FormBorderStyle = 'None'
+            $form.StartPosition = 'CenterScreen'
+            $form.Size = New-Object System.Drawing.Size(440, 148)
+            $form.BackColor = [System.Drawing.Color]::FromArgb(14, 17, 24)
+            $form.ShowInTaskbar = $true
+            $form.TopMost = $false
+
+            $panel = New-Object System.Windows.Forms.Panel
+            $panel.Dock = 'Fill'
+            $panel.BackColor = [System.Drawing.Color]::FromArgb(14, 17, 24)
+            $panel.Add_Paint({
+                param($s, $e)
+                $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(220, 46, 88), 1.5)
+                $e.Graphics.DrawRectangle($pen, 0, 0, $s.Width - 1, $s.Height - 1)
+                $pen.Dispose()
+            })
+
+            $kicker = New-Object System.Windows.Forms.Label
+            $kicker.Text = 'W1SLEY EDITION • OTOMATİK GÜNCELLEME'
+            $kicker.ForeColor = [System.Drawing.Color]::FromArgb(255, 128, 168)
+            $kicker.Font = New-Object System.Drawing.Font('Segoe UI', 8, [System.Drawing.FontStyle]::Bold)
+            $kicker.Location = New-Object System.Drawing.Point(22, 18)
+            $kicker.Size = New-Object System.Drawing.Size(396, 18)
+
+            $title = New-Object System.Windows.Forms.Label
+            $title.Text = $UiState.Title
+            $title.ForeColor = [System.Drawing.Color]::FromArgb(244, 245, 248)
+            $title.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+            $title.Location = New-Object System.Drawing.Point(22, 38)
+            $title.Size = New-Object System.Drawing.Size(396, 26)
+
+            $status = New-Object System.Windows.Forms.Label
+            $status.Text = $UiState.Status
+            $status.ForeColor = [System.Drawing.Color]::FromArgb(165, 172, 188)
+            $status.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
+            $status.Location = New-Object System.Drawing.Point(22, 68)
+            $status.Size = New-Object System.Drawing.Size(396, 22)
+
+            $bar = New-Object System.Windows.Forms.ProgressBar
+            $bar.Style = 'Marquee'
+            $bar.MarqueeAnimationSpeed = 28
+            $bar.Location = New-Object System.Drawing.Point(22, 102)
+            $bar.Size = New-Object System.Drawing.Size(396, 14)
+
+            $hint = New-Object System.Windows.Forms.Label
+            $hint.Text = 'İşlem bitince uygulama otomatik yeniden açılacak.'
+            $hint.ForeColor = [System.Drawing.Color]::FromArgb(115, 122, 138)
+            $hint.Font = New-Object System.Drawing.Font('Segoe UI', 8)
+            $hint.Location = New-Object System.Drawing.Point(22, 122)
+            $hint.Size = New-Object System.Drawing.Size(396, 16)
+
+            $panel.Controls.AddRange(@($kicker, $title, $status, $bar, $hint))
+            $form.Controls.Add($panel)
+
+            $timer = New-Object System.Windows.Forms.Timer
+            $timer.Interval = 120
+            $timer.Add_Tick({
+                $status.Text = $UiState.Status
+                if ($UiState.Close) {
+                    $timer.Stop()
+                    $form.Close()
+                }
+            })
+            $timer.Start()
+            [void]$form.ShowDialog()
+            $timer.Dispose()
+            $form.Dispose()
+        })
+        [void]$script:uiPowerShell.BeginInvoke()
+        return $uiRunspace
+    }
+    catch {
+        return $null
+    }
+}
+
+$stageDir = Join-Path (Split-Path -Parent $manifest.PackagePath) 'stage'
+$backupDir = Join-Path (Split-Path -Parent $manifest.PackagePath) 'rollback'
+$changedFiles = New-Object 'System.Collections.Generic.List[object]'
+$updateSucceeded = $false
+$failureMessage = ''
+$normalizedAppDir = $manifest.AppDir.TrimEnd('\', '/')
+
+function Stop-AppProcessesInDir() {
+    Get-Process -Name 'W1SLEYEdition' -ErrorAction SilentlyContinue | ForEach-Object {
+        try {
+            $procPath = $_.MainModule.FileName
+            if ($procPath -and $procPath.StartsWith($normalizedAppDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+                Write-UpdateLog "Aynı klasörden çalışan süreç kapatılıyor (PID $($_.Id))."
+                Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+            }
+        }
+        catch { }
+    }
+}
+
+function Test-FilesEqual([string]$sourcePath, [string]$destinationPath) {
+    if (-not (Test-Path -LiteralPath $destinationPath -PathType Leaf)) { return $false }
+    try {
+        $sourceInfo = Get-Item -LiteralPath $sourcePath
+        $destinationInfo = Get-Item -LiteralPath $destinationPath
+        if ($sourceInfo.Length -ne $destinationInfo.Length) { return $false }
+        $sourceHash = (Get-FileHash -LiteralPath $sourcePath -Algorithm SHA256).Hash
+        $destinationHash = (Get-FileHash -LiteralPath $destinationPath -Algorithm SHA256).Hash
+        return $sourceHash.Equals($destinationHash, [System.StringComparison]::OrdinalIgnoreCase)
+    }
+    catch { return $false }
+}
+
+function Copy-UpdateFile([string]$sourcePath, [string]$destinationPath) {
+    $temporaryPath = "$destinationPath.w1sley-update.tmp"
+    $lastError = $null
+    for ($attempt = 1; $attempt -le 15; $attempt++) {
+        try {
+            if (Test-Path -LiteralPath $destinationPath -PathType Leaf) {
+                try { [System.IO.File]::SetAttributes($destinationPath, [System.IO.FileAttributes]::Normal) } catch { }
+            }
+
+            $replaced = $false
+            try {
+                [System.IO.File]::Copy($sourcePath, $temporaryPath, $true)
+                if (Test-Path -LiteralPath $destinationPath -PathType Leaf) {
+                    [System.IO.File]::Replace($temporaryPath, $destinationPath, $null)
+                }
+                else {
+                    [System.IO.File]::Move($temporaryPath, $destinationPath)
+                }
+                $replaced = $true
+            }
+            catch {
+                try { if (Test-Path -LiteralPath $temporaryPath) { Remove-Item -LiteralPath $temporaryPath -Force } } catch { }
+                [System.IO.File]::Copy($sourcePath, $destinationPath, $true)
+                $replaced = $true
+            }
+            if ($replaced) { return }
+        }
+        catch {
+            $lastError = $_.Exception.Message
+            try { if (Test-Path -LiteralPath $temporaryPath) { Remove-Item -LiteralPath $temporaryPath -Force } } catch { }
+            if ($attempt -eq 3 -or $attempt -eq 8) {
+                Stop-AppProcessesInDir
+            }
+            if ($attempt -lt 15) {
+                Start-Sleep -Milliseconds ([Math]::Min(2000, 400 + ($attempt * 250)))
+            }
+        }
+    }
+    throw "Dosya 15 denemede güncellenemedi: $destinationPath. $lastError"
+}
+
+$uiRunspace = Start-UpdateSplash
+
+try {
+    Write-UpdateLog "Güncelleme başlatıldı: v$($manifest.TargetVersion) ($($manifest.InstallKind))"
+    Write-UpdateLog "Uygulamanın kapanması bekleniyor (PID $($manifest.TargetPid))."
+    for ($i = 0; $i -lt 60; $i++) {
+        if (-not (Get-Process -Id $manifest.TargetPid -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    if (Get-Process -Id $manifest.TargetPid -ErrorAction SilentlyContinue) {
+        Write-UpdateLog "Hedef süreç 15 saniyede kapanmadı; zorla sonlandırılıyor (PID $($manifest.TargetPid))."
+        Stop-Process -Id $manifest.TargetPid -Force -ErrorAction SilentlyContinue
+        for ($i = 0; $i -lt 20; $i++) {
+            if (-not (Get-Process -Id $manifest.TargetPid -ErrorAction SilentlyContinue)) { break }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+    Stop-AppProcessesInDir
+
+    if (Get-Process -Id $manifest.TargetPid -ErrorAction SilentlyContinue) {
+        $failureMessage = 'W1SLEY Edition kapatılamadı. Açık uygulamaları kapatıp yeniden dene.'
+        Write-UpdateLog $failureMessage
+    }
+    else {
+        Start-Sleep -Milliseconds 700
+        try {
+            if ($manifest.InstallKind -eq 'Installer') {
+                Set-UiStatus "v$($manifest.TargetVersion) kurulum paketi çalıştırılıyor…"
+                Write-UpdateLog "Inno Setup sessiz güncelleme çalıştırılıyor: $($manifest.PackagePath)"
+                $setupArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG=`"$($manifest.InnoLogPath)`" /DIR=`"$($manifest.AppDir)`""
+                $setupProc = Start-Process -FilePath $manifest.PackagePath -ArgumentList $setupArgs -Wait -PassThru
+                Write-UpdateLog "Kurulum çıkış kodu: $($setupProc.ExitCode)"
+                if ($setupProc.ExitCode -ne 0) {
+                    throw "Kurulum aracı hata kodu döndürdü: $($setupProc.ExitCode)"
+                }
+            }
+            else {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                if (Test-Path -LiteralPath $stageDir) {
+                    Remove-Item -LiteralPath $stageDir -Recurse -Force
+                }
+                if (Test-Path -LiteralPath $backupDir) {
+                    Remove-Item -LiteralPath $backupDir -Recurse -Force
+                }
+                Set-UiStatus "v$($manifest.TargetVersion) paketi açılıyor…"
+                Write-UpdateLog "Taşınabilir paket açılıyor: $($manifest.PackagePath)"
+                [System.IO.Compression.ZipFile]::ExtractToDirectory($manifest.PackagePath, $stageDir)
+
+                Set-UiStatus "v$($manifest.TargetVersion) dosyaları güncelleniyor…"
+                $sourceFiles = Get-ChildItem -LiteralPath $stageDir -File -Recurse |
+                    Sort-Object @{ Expression = { if ($_.Name -in @('W1SLEYEdition.dll', 'W1SLEYEdition.exe')) { 1 } else { 0 } } }, FullName
+                $copiedCount = 0
+                $skippedCount = 0
+                foreach ($sourceFile in $sourceFiles) {
+                    $relativePath = $sourceFile.FullName.Substring($stageDir.Length).TrimStart('\')
+                    $destinationPath = Join-Path $manifest.AppDir $relativePath
+                    if (Test-FilesEqual $sourceFile.FullName $destinationPath) {
+                        $skippedCount++
+                        continue
+                    }
+
+                    $hadOriginal = Test-Path -LiteralPath $destinationPath -PathType Leaf
+                    $backupPath = Join-Path $backupDir $relativePath
+                    if ($hadOriginal) {
+                        New-Item -ItemType Directory -Path (Split-Path -Parent $backupPath) -Force | Out-Null
+                        Copy-UpdateFile $destinationPath $backupPath
+                    }
+                    $changedFiles.Add([pscustomobject]@{ Path = $destinationPath; BackupPath = $backupPath; Existed = $hadOriginal; Applied = $false })
+                    New-Item -ItemType Directory -Path (Split-Path -Parent $destinationPath) -Force | Out-Null
+                    Copy-UpdateFile $sourceFile.FullName $destinationPath
+                    $changedFiles[$changedFiles.Count - 1].Applied = $true
+                    $copiedCount++
+                }
+                Write-UpdateLog "Taşınabilir paket uygulandı: $copiedCount dosya güncellendi, $skippedCount aynı dosya atlandı."
+            }
+
+            $updateSucceeded = $true
+            $failureMessage = "W1SLEY Edition v$($manifest.TargetVersion) güncellemesi tamamlandı."
+            Write-UpdateLog $failureMessage
+            Remove-Item -LiteralPath $manifest.PackagePath -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $ManifestPath -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue }
+            if (Test-Path -LiteralPath $backupDir) { Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+        catch {
+            $failureMessage = $_.Exception.Message
+            Set-UiStatus "Güncelleme başarısız oldu, eski dosyalar geri yükleniyor…"
+            Write-UpdateLog "Güncelleme hatası; eski dosyalar geri yükleniyor: $failureMessage"
+            $rollbackSucceeded = $true
+            for ($index = $changedFiles.Count - 1; $index -ge 0; $index--) {
+                $change = $changedFiles[$index]
+                if (-not $change.Applied) { continue }
+                try {
+                    if ($change.Existed -and (Test-Path -LiteralPath $change.BackupPath -PathType Leaf)) {
+                        Copy-UpdateFile $change.BackupPath $change.Path
+                    }
+                    elseif (-not $change.Existed -and (Test-Path -LiteralPath $change.Path -PathType Leaf)) {
+                        Remove-Item -LiteralPath $change.Path -Force
+                    }
+                }
+                catch {
+                    $rollbackSucceeded = $false
+                    Write-UpdateLog "Geri alma hatası ($($change.Path)): $($_.Exception.Message)"
+                }
+            }
+            if ($rollbackSucceeded) {
+                $failureMessage = "Güncelleme uygulanamadı; eski dosyalar geri yüklendi. Ayrıntı: $failureMessage"
+            }
+            else {
+                $failureMessage = "Güncelleme uygulanamadı ve tüm dosyalar geri alınamadı. Bilgisayarı yeniden başlatıp tekrar dene. Ayrıntı: $failureMessage"
+            }
+            Write-UpdateLog $failureMessage
+        }
+    }
+
+    Write-UpdateResult $updateSucceeded $failureMessage
+}
+finally {
+    Set-UiStatus "W1SLEY Edition yeniden başlatılıyor…"
+    $uiState.Close = $true
+    Start-Sleep -Milliseconds 250
+    try { if ($script:uiPowerShell) { $script:uiPowerShell.Dispose() } } catch { }
+    try { if ($uiRunspace) { $uiRunspace.Close(); $uiRunspace.Dispose() } } catch { }
+    if ($ownsUpdaterMutex -and $updaterMutex) {
+        try { $updaterMutex.ReleaseMutex() } catch { }
+    }
+    if ($updaterMutex) {
+        try { $updaterMutex.Dispose() } catch { }
+    }
+}
+
+if ((Test-Path -LiteralPath $manifest.ExePath) -and
+    -not (Get-Process -Id $manifest.TargetPid -ErrorAction SilentlyContinue)) {
+    for ($waitIdx = 0; $waitIdx -lt 20; $waitIdx++) {
+        $existingMutex = $null
+        try {
+            if ([System.Threading.Mutex]::TryOpenExisting([string]$manifest.SingleInstanceMutexName, [ref]$existingMutex)) {
+                $existingMutex.Dispose()
+                Start-Sleep -Milliseconds 150
+                continue
+            }
+        }
+        catch { }
+        break
+    }
     Write-UpdateLog "Uygulama yeniden başlatılıyor: $($manifest.ExePath)"
     Start-Process -FilePath $manifest.ExePath -WorkingDirectory $manifest.AppDir
 }
@@ -438,12 +750,13 @@ if (Test-Path -LiteralPath $manifest.ExePath) {
     {
         try
         {
-            if (!Directory.Exists(AppPaths.UpdatesDirectory)) return;
+            if (App.IsUpdaterRunning() || !Directory.Exists(AppPaths.UpdatesDirectory)) return;
             foreach (var file in Directory.EnumerateFiles(AppPaths.UpdatesDirectory))
             {
                 var name = Path.GetFileName(file);
                 if (name.Equals("apply-update.ps1", StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals("update-manifest.json", StringComparison.OrdinalIgnoreCase))
+                    name.Equals("update-manifest.json", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("update-result.json", StringComparison.OrdinalIgnoreCase))
                     continue;
                 try { File.Delete(file); } catch { }
             }
@@ -451,6 +764,11 @@ if (Test-Path -LiteralPath $manifest.ExePath) {
             if (Directory.Exists(stageDir))
             {
                 try { Directory.Delete(stageDir, recursive: true); } catch { }
+            }
+            var rollbackDir = Path.Combine(AppPaths.UpdatesDirectory, "rollback");
+            if (Directory.Exists(rollbackDir))
+            {
+                try { Directory.Delete(rollbackDir, recursive: true); } catch { }
             }
         }
         catch { }
@@ -525,20 +843,54 @@ if (Test-Path -LiteralPath $manifest.ExePath) {
         var parsed = ParseReleaseVersion(tag);
         if (parsed is null) return null;
         var ver = $"{parsed.Major}.{Math.Max(0, parsed.Minor)}.{Math.Max(0, parsed.Build)}";
-        var baseDownload = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{Uri.EscapeDataString(tag)}";
+        var encodedTag = Uri.EscapeDataString(tag);
+        var baseDownload = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/{encodedTag}";
 
-        var assets = new List<ReleaseAssetDescriptor>
+        var assets = new List<ReleaseAssetDescriptor>();
+        string? checksumsUrl = null;
+        try
         {
-            new("W1SLEY-Edition-Setup-x64.exe", $"{baseDownload}/W1SLEY-Edition-Setup-x64.exe", 0, null),
-            new($"W1SLEY-Edition-{ver}-win-x64.zip", $"{baseDownload}/W1SLEY-Edition-{ver}-win-x64.zip", 0, null)
-        };
+            var expandedUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/expanded_assets/{encodedTag}";
+            var html = await SharedClient.GetStringAsync(expandedUrl, ct);
+            var hrefPattern = new Regex(
+                @"href=""/" + Regex.Escape(RepoOwner) + "/" + Regex.Escape(RepoName) + @"/releases/download/[^""/]+/([^""/?#]+)""",
+                RegexOptions.IgnoreCase);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match match in hrefPattern.Matches(html))
+            {
+                var fileName = Uri.UnescapeDataString(match.Groups[1].Value);
+                if (string.IsNullOrWhiteSpace(fileName) || !seen.Add(fileName)) continue;
+
+                var downloadUrl = $"{baseDownload}/{Uri.EscapeDataString(fileName)}";
+                if (fileName.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
+                {
+                    checksumsUrl = downloadUrl;
+                    continue;
+                }
+
+                if (fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                    fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    assets.Add(new ReleaseAssetDescriptor(fileName, downloadUrl, 0, null));
+                }
+            }
+        }
+        catch { }
+
+        if (assets.Count == 0)
+        {
+            checksumsUrl ??= $"{baseDownload}/SHA256SUMS.txt";
+            assets.Add(new("W1SLEY-Edition-Setup-x64.exe", $"{baseDownload}/W1SLEY-Edition-Setup-x64.exe", 0, null));
+            assets.Add(new($"W1SLEY-Edition-{ver}-win-x64.zip", $"{baseDownload}/W1SLEY-Edition-{ver}-win-x64.zip", 0, null));
+        }
+
         return new ReleaseDescriptor(
             tag,
             tag,
             "GitHub API geçici olarak sınırlandığı için doğrudan sürüm sayfasından okundu.",
             finalUri,
             null,
-            $"{baseDownload}/SHA256SUMS.txt",
+            checksumsUrl,
             assets);
     }
 

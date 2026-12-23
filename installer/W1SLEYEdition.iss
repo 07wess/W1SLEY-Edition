@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.4.10"
+  #define MyAppVersion "0.4.11"
 #endif
 
 #define MyAppName "W1SLEY Edition"
@@ -27,6 +27,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.22000
 CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll,*.sys
 RestartApplications=no
 
 [Languages]

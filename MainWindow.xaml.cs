@@ -101,6 +101,8 @@ public partial class MainWindow : Window
     private bool _loadingUpdateSettings;
     private bool _notificationSoundEnabled = true;
     private bool _isClosing;
+    private bool _hasPendingUpdateFailure;
+    private System.Windows.Interop.HwndSource? _windowHwndSource;
     private string? _trayNotifiedVersion;
     private DateTimeOffset _lastTemperatureWarning = DateTimeOffset.MinValue;
     private int _unreadNotificationCount;
@@ -209,6 +211,14 @@ public partial class MainWindow : Window
     {
         try
         {
+            var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            _windowHwndSource = System.Windows.Interop.HwndSource.FromHwnd(handle);
+            _windowHwndSource?.AddHook(WindowSystemHook);
+        }
+        catch { }
+
+        try
+        {
             _hotkeys = new HotKeyManagerService(this, _logger);
             _hotkeys.ToggleWindowRequested += () => Dispatcher.Invoke(ToggleWindowState);
             _hotkeys.CleanRamRequested += async () => await CleanRamAsync();
@@ -217,6 +227,21 @@ public partial class MainWindow : Window
             LoadHotkeysIntoUi();
         }
         catch { }
+    }
+
+    private IntPtr WindowSystemHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_QUERYENDSESSION = 0x0011;
+        const int WM_ENDSESSION = 0x0016;
+        if (msg == WM_QUERYENDSESSION)
+        {
+            return new IntPtr(1);
+        }
+        if (msg == WM_ENDSESSION && wParam != IntPtr.Zero)
+        {
+            _isClosing = true;
+        }
+        return IntPtr.Zero;
     }
 
     private static readonly (string Title, string Subtitle, string Section)[] NavigationPages =
@@ -416,8 +441,60 @@ public partial class MainWindow : Window
         SetStatus("Hazır");
         _ = ScanGamesAsync(false);
         _ = RefreshWinTweaksAsync(false);
+        ShowPendingUpdateResult();
         ShowReleaseNotesIfUpdated();
         _ = CheckUpdatesOnStartupAsync();
+    }
+
+    private void ShowPendingUpdateResult()
+    {
+        var resultPath = Path.Combine(AppPaths.UpdatesDirectory, "update-result.json");
+        if (!File.Exists(resultPath)) return;
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(resultPath));
+            var root = document.RootElement;
+            var success = root.TryGetProperty("Success", out var successProperty) && successProperty.GetBoolean();
+            var targetVersion = root.TryGetProperty("TargetVersion", out var versionProperty) ? versionProperty.GetString() ?? "" : "";
+            var message = root.TryGetProperty("Message", out var messageProperty) ? messageProperty.GetString() ?? "" : "";
+            var expectedVersion = AppUpdateService.ParseReleaseVersion(targetVersion);
+            if (success && expectedVersion is not null && AppUpdateService.CurrentVersion < expectedVersion)
+            {
+                success = false;
+                message = $"Kurulum tamamlandı gibi göründü ancak v{targetVersion} sürümü doğrulanamadı. {message}";
+            }
+
+            if (success)
+            {
+                var detail = string.IsNullOrWhiteSpace(message) ? $"v{targetVersion} başarıyla kuruldu." : message;
+                UpdateStatusTitleText.Text = $"Güncelleme tamamlandı: v{targetVersion}";
+                UpdateStatusSubtitleText.Text = detail;
+                SetStatus($"W1SLEY Edition v{targetVersion} güncellendi");
+                ShowToast("Güncelleme tamamlandı", detail, ToastKind.Success);
+            }
+            else
+            {
+                _hasPendingUpdateFailure = true;
+                var detail = string.IsNullOrWhiteSpace(message) ? "Güncelleme uygulanamadı. Güncelleme merkezinden tekrar deneyebilirsin." : message;
+                UpdateStatusTitleText.Text = "Güncelleme tamamlanamadı";
+                UpdateStatusSubtitleText.Text = detail;
+                SetStatus("Güncelleme tamamlanamadı; ayrıntılar Güncelleme Merkezi'nde");
+                ShowToast("Güncelleme tamamlanamadı", detail, ToastKind.Warning);
+                ShowThemedDialog(detail, "Güncelleme Tamamlanamadı", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            _hasPendingUpdateFailure = true;
+            UpdateStatusTitleText.Text = "Güncelleme sonucu okunamadı";
+            UpdateStatusSubtitleText.Text = ex.Message;
+            ShowToast("Güncelleme sonucu okunamadı", ex.Message, ToastKind.Warning);
+        }
+        finally
+        {
+            try { File.Delete(resultPath); } catch { }
+        }
     }
 
     private void ShowReleaseNotesIfUpdated()
@@ -467,6 +544,8 @@ public partial class MainWindow : Window
             _benchmarkProgressWindow?.Finish();
             _securityProgressWindow?.Finish();
             PersistNotificationHistory();
+            _windowHwndSource?.RemoveHook(WindowSystemHook);
+            _windowHwndSource = null;
             _hotkeys?.Dispose();
             _monitorTimer.Stop();
             _profileTimer.Stop();
@@ -2464,6 +2543,7 @@ public partial class MainWindow : Window
         if (HeaderUpdateText is not null) HeaderUpdateText.Text = "Denetleniyor…";
         if (userInitiated)
         {
+            _hasPendingUpdateFailure = false;
             UpdateStatusTitleText.Text = "Güncellemeler kontrol ediliyor…";
             UpdateStatusSubtitleText.Text = "GitHub Releases üzerinden en son sürüm kontrol ediliyor.";
             SetStatus("Güncellemeler denetleniyor…");
@@ -2516,8 +2596,11 @@ public partial class MainWindow : Window
 
         if (result.IsUpdateAvailable)
         {
-            UpdateStatusTitleText.Text = $"Yeni sürüm mevcut: v{result.LatestVersionText}";
-            UpdateStatusSubtitleText.Text = $"Şu anda v{result.CurrentVersionText} kullanıyorsun. Uygulama içinden v{result.LatestVersionText} sürümüne güvenle geçebilirsin.";
+            if (userInitiated || !_hasPendingUpdateFailure)
+            {
+                UpdateStatusTitleText.Text = $"Yeni sürüm mevcut: v{result.LatestVersionText}";
+                UpdateStatusSubtitleText.Text = $"Şu anda v{result.CurrentVersionText} kullanıyorsun. Uygulama içinden v{result.LatestVersionText} sürümüne güvenle geçebilirsin.";
+            }
             ApplyUpdateButton.IsEnabled = true;
             SkipVersionButton.IsEnabled = true;
 
@@ -2597,6 +2680,7 @@ public partial class MainWindow : Window
             if (confirmProfile != MessageBoxResult.Yes) return;
         }
 
+        _hasPendingUpdateFailure = false;
         _updateDownloadBusy = true;
         _updateDownloadCancellation?.Dispose();
         _updateDownloadCancellation = new CancellationTokenSource();
@@ -2641,6 +2725,7 @@ public partial class MainWindow : Window
             _updateService.LaunchUpdaterScript(packagePath, _latestUpdate);
             _isClosing = true;
             Close();
+            System.Windows.Application.Current.Shutdown(0);
         }
         catch (OperationCanceledException)
         {

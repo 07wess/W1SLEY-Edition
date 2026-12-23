@@ -6,6 +6,9 @@ namespace W1sleyEdition;
 
 public partial class App : System.Windows.Application
 {
+    public const string SingleInstanceMutexName = "W1SLEYEdition.SingleInstance";
+    public const string UpdaterRunningMutexName = "W1SLEYEdition.UpdaterRunning";
+
     private Mutex? _singleInstanceMutex;
     public bool HadCompletedSetupAtLaunch { get; private set; }
 
@@ -45,7 +48,23 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        _singleInstanceMutex = new Mutex(true, "W1SLEYEdition.SingleInstance", out var createdNew);
+        if (IsUpdaterRunning())
+        {
+            AppDialogWindow.Show(null,
+                "W1SLEY Edition şu anda güncelleniyor.\n\nKurulum tamamlandığında uygulama otomatik olarak yeniden açılacaktır.",
+                "W1SLEY Edition Güncelleme",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
+        _singleInstanceMutex = new Mutex(true, SingleInstanceMutexName, out var createdNew);
+        if (!createdNew)
+        {
+            try { createdNew = _singleInstanceMutex.WaitOne(2000, false); }
+            catch (AbandonedMutexException) { createdNew = true; }
+        }
         if (!createdNew)
         {
             AppDialogWindow.Show(null, "W1SLEY Edition zaten çalışıyor.", "W1SLEY Edition", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -75,8 +94,37 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _singleInstanceMutex?.Dispose();
+        if (_singleInstanceMutex is not null)
+        {
+            try { _singleInstanceMutex.ReleaseMutex(); } catch { }
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+        }
         base.OnExit(e);
+    }
+
+    public static bool IsUpdaterRunning()
+    {
+        try
+        {
+            if (!Mutex.TryOpenExisting(UpdaterRunningMutexName, out var updaterMutex))
+                return false;
+
+            using (updaterMutex)
+            {
+                bool acquired;
+                try { acquired = updaterMutex.WaitOne(0); }
+                catch (AbandonedMutexException) { acquired = true; }
+
+                if (!acquired) return true;
+                try { updaterMutex.ReleaseMutex(); } catch { }
+                return false;
+            }
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

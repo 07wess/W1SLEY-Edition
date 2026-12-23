@@ -36,7 +36,12 @@ jobs:
 
       - name: Build release
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 -Version "${{ steps.version.outputs.version }}" -BuildInstaller
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $buildArgs = @('-Version', $version, '-BuildInstaller')
+          if ("${{ github.ref_type }}" -eq 'tag' -and $version -eq '0.4.11') { $buildArgs += '-InstallerOnly' }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1 @buildArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Prepare release notes
         shell: powershell
@@ -65,8 +70,17 @@ jobs:
             artifacts/v${{ steps.version.outputs.version }}/*.txt
             artifacts/v${{ steps.version.outputs.version }}/installer/*.exe
 
+      - name: Publish bootstrap installer release
+        if: github.ref_type == 'tag' && github.ref_name == 'v0.4.11'
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: artifacts/release-notes.md
+          files: |
+            artifacts/v${{ steps.version.outputs.version }}/*.txt
+            artifacts/v${{ steps.version.outputs.version }}/installer/*.exe
+
       - name: Publish GitHub Release
-        if: github.ref_type == 'tag'
+        if: github.ref_type == 'tag' && github.ref_name != 'v0.4.11'
         uses: softprops/action-gh-release@v2
         with:
           body_path: artifacts/release-notes.md
